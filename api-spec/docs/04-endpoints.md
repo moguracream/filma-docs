@@ -1054,7 +1054,7 @@ HEAD /filmaapi/hls/{id}.m3u8
 DRM（Widevine/FairPlay/PlayReady）ライセンスの取得を行います。
 Filma APIキー認証またはJWT認証が必要です。
 
-Widevine・FairPlayライセンス要求がFilmaサーバー内で失敗した場合は、`[Filma][DRM_LICENSE_FAILURE]`タグ、DRM方式、処理段階、固定理由コード、HTTP状態、認証済みのMediafile・組織・会員ID、アクセス先URL、送信元IPアドレスをEgalite技術ログへ記録します。JWT、APIキー、ライセンス要求・応答本文、URLのクエリ文字列は記録しません。DRM失敗はアクセス解析の成否には反映しません。現在のプレイヤーが外部ライセンスサーバーへ直接要求するPlayReadyと、Filmaサーバーへ到達しないクライアント側エラーは記録対象外です。
+Widevine・FairPlayライセンス要求がFilmaサーバー内で失敗した場合は、`[Filma][DRM_LICENSE_FAILURE]`タグ、DRM方式、処理段階、固定理由コード、HTTP状態、認証済みのMediafile・組織・会員ID、アクセス先URL、送信元IPアドレスをEgalite技術ログへ記録します。Widevineのライセンス発行段階（`phase=license_issuance`）で`license_server_rejected`または`license_data_missing`となった場合は、固定理由コードの直後に要求種別（`request_type=certificate`は証明書要求、`request_type=license`はライセンス要求）を追加します。Widevineライセンスサーバーが拒否した場合は、サーバーが返した状態コード（`server_status`、英数字と`_`のみ・最大64文字）をHTTP状態の直後に追加します。状態コードの英数字と`_`以外は`_`に置換し、未設定または空の場合は`missing`を記録します。この状態コードのみを抽出して記録し、JWT、APIキー、ライセンス要求・応答本文、URLのクエリ文字列は記録しません。DRM失敗はアクセス解析の成否には反映しません。現在のプレイヤーが外部ライセンスサーバーへ直接要求するPlayReadyと、Filmaサーバーへ到達しないクライアント側エラーは記録対象外です。
 
 **DRMを利用できない組織（DRMライセンス共通）:**
 
