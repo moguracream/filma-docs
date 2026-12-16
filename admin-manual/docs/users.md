@@ -24,6 +24,8 @@ title: ユーザーの種類
 
 embeddedのキーや再生JWTでは、ファイル一覧・会員管理・視聴権管理・ダウンロード・JWT更新は利用できません。
 
+会員・視聴権APIは、参照も含めて `X-Api-Key` ヘッダーの `fullaccess` キーが必要です（GET/HEADの `/filmaapi/entitlements/items`・`/filmaapi/entitlements/skus` 候補一覧を除く）。JWT・URLのキー・`readonly` は使用できません。
+
 ## デフォルトのAPIユーザー
 
 - 初期アカウント発行時に `API_EMBEDDED`（ページ埋め込み用）として自動作成されます

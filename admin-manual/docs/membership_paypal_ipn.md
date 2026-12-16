@@ -69,43 +69,19 @@ IPNを受け取るサーバー側処理は、最低限次を行います。
 
 ## Filma APIの利用方法
 
-Filma APIは **JWT認証（推奨）** と **APIキー認証** の両方に対応しています。
-以下では、わかりやすさのためAPIキーの例に加えて、JWTの例も併記します。
+この連携の会員・視聴権APIには、`X-Api-Key` ヘッダーで送る `fullaccess` キーのみを使用します。JWT・URLのキー・`readonly`・`embedded` は利用できません。API種類は組織管理者が「API設定編集」で `fullaccess` に変更します。
 
-この連携にはサーバー用の `readonly` / `fullaccess` キーを使用し、IPN受信サーバーで保管してください。新規キーの既定値である `embedded` と、その再生JWTでは会員・視聴権APIを利用できません。API種類は組織管理者が「API設定編集」で変更します。
-
-APIキーは `X-Api-Key` ヘッダーで送信します。アクセス許可IP／CIDRを設定している場合は、IPN受信サーバーからFilmaへ接続するときの送信元IPを許可してください。
-
-### JWT認証（推奨）の準備
-
-まずサーバー用APIキーでJWTトークンを取得し、そのトークンを以後のAPI呼び出しで利用します。`mediafile_id` は指定しません。
-
-```bash
-curl -X POST "https://filma.biz/filmaapi/token" \
-  -H "X-Api-Key: <サーバー用APIキー>"
-```
-
-レスポンスの `token` を取り出し、以降のリクエストで以下のように渡します。
-
-```bash
--H "Authorization: Bearer <JWTトークン>"
-```
+キーはIPN受信サーバーに保管し、ブラウザへ渡さないでください。アクセス許可IP／CIDRを設定している場合は、IPN受信サーバーからFilmaへ接続するときの送信元IPを許可してください。
 
 ### 会員の検索（payer_emailで照合）
 
 まず、IPNで受け取った `payer_email` に一致するFilma会員が既に存在するかを確認します。
 会員一覧APIはメールアドレスの部分一致検索に対応しているため、完全一致させたい場合は `query` にメール全体を渡します。
 
-**APIキー認証の例（簡易）**
+**fullaccess キーによる認証の例**
 ```bash
 curl -X GET "https://filma.biz/filmaapi/customers?status=enabled&query=buyer%40example.com" \
-  -H "X-Api-Key: <サーバー用APIキー>"
-```
-
-**JWT認証の例（推奨）**
-```bash
-curl -X GET "https://filma.biz/filmaapi/customers?status=enabled&query=buyer%40example.com" \
-  -H "Authorization: Bearer <JWTトークン>"
+  -H "X-Api-Key: <fullaccessキー>"
 ```
 
 - `query`: 検索文字列（メールアドレスはURLエンコードします）
@@ -119,19 +95,10 @@ curl -X GET "https://filma.biz/filmaapi/customers?status=enabled&query=buyer%40e
 
 Filma会員作成APIを使います（現行仕様では `email` と `name` が必須です。氏名を運用しない場合はメールアドレスなどを代入してください）。
 
-**APIキー認証の例（簡易）**
+**fullaccess キーによる認証の例**
 ```bash
 curl -X POST "https://filma.biz/filmaapi/customers" \
-  -H "X-Api-Key: <サーバー用APIキー>" \
-  -d "email=buyer@example.com" \
-  -d "name=buyer@example.com" \
-  -d "notes=PayPal購入で自動作成"
-```
-
-**JWT認証の例（推奨）**
-```bash
-curl -X POST "https://filma.biz/filmaapi/customers" \
-  -H "Authorization: Bearer <JWTトークン>" \
+  -H "X-Api-Key: <fullaccessキー>" \
   -d "email=buyer@example.com" \
   -d "name=buyer@example.com" \
   -d "notes=PayPal購入で自動作成"
@@ -150,23 +117,11 @@ curl -X POST "https://filma.biz/filmaapi/customers" \
 - skuスコープ（特殊用途）
   `POST https://filma.biz/filmaapi/customers/entitlements/:customer_id?scope_type=sku&sku_id=<sku_id>`
 
-**APIキー認証の例（簡易）**
+**fullaccess キーによる認証の例**
 ```bash
 curl -X POST \
   "https://filma.biz/filmaapi/customers/entitlements/1234?scope_type=item&item_id=5678" \
-  -H "X-Api-Key: <サーバー用APIキー>" \
-  -d "starts_at=" \
-  -d "expires_at=" \
-  -d "status=active" \
-  -d "source=paypal" \
-  -d "notes=PayPal IPN"
-```
-
-**JWT認証の例（推奨）**
-```bash
-curl -X POST \
-  "https://filma.biz/filmaapi/customers/entitlements/1234?scope_type=item&item_id=5678" \
-  -H "Authorization: Bearer <JWTトークン>" \
+  -H "X-Api-Key: <fullaccessキー>" \
   -d "starts_at=" \
   -d "expires_at=" \
   -d "status=active" \
