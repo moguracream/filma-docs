@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -550,6 +550,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#uploads-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Uploads APIのサンプル
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -738,6 +749,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#uploads-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Uploads APIのサンプル
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -800,7 +822,7 @@ curl -H &quot;X-Api-Key: YOUR_READONLY_KEY&quot; &quot;https://filma.biz/filmaap
 curl -H &quot;X-Api-Key: YOUR_FULLACCESS_KEY&quot; &quot;https://filma.biz/filmaapi/dash/12345?show_all=true&quot;
 </code></pre>
 <h4 id="jwt">サーバー用キーから取得したJWTを使用する例</h4>
-<p>以下は <code>readonly</code> / <code>fullaccess</code> のJWT向けです。ブラウザに渡す場合は、最初のJWT取得処理をサーバー側で実行してください。</p>
+<p>以下は <code>readonly</code> / <code>fullaccess</code> の動画指定なしJWT向けです。ブラウザに渡す場合は、最初のJWT取得処理をサーバー側で実行してください。</p>
 <pre><code class="language-bash"># 1. サーバー側で汎用JWTを取得（mediafile_idを省略）
 curl -X POST &quot;https://filma.biz/filmaapi/token&quot; \
   -H &quot;X-Api-Key: YOUR_READONLY_KEY&quot; \
@@ -872,7 +894,7 @@ curl &quot;https://filma.biz/filmaapi/player/12345?jwt=YOUR_PLAYBACK_JWT&quot;
 }
 </code></pre>
 <h4 id="jwt_2">ブラウザ側でJWTを使用</h4>
-<p><code>showFiles</code> にアプリケーションのサーバーから受け取ったJWTを渡します。埋め込み用JWTでは一覧取得できません。</p>
+<p><code>showFiles</code> には、アプリケーションのサーバーから受け取った動画指定なしJWTを渡します。埋め込み用JWTと動画JWTでは一覧取得できません。</p>
 <pre><code class="language-javascript">function showFiles(token) {
   const apiBase = 'https://filma.biz/filmaapi';
   const headers = { Authorization: `Bearer ${token}` };
@@ -909,6 +931,12 @@ curl &quot;https://filma.biz/filmaapi/player/12345?jwt=YOUR_PLAYBACK_JWT&quot;
 <p><code>&lt;iframe id="filma-player" title="動画プレイヤー" allowfullscreen&gt;&lt;/iframe&gt;</code> をページに配置すると、取得した再生URLを設定できます。iframeには認証ヘッダーを追加できないため、JWT付きURLを使用します。JWTも有効期間内は認証情報となるので、URLやトークンを不用意に共有・記録しないでください。</p>
 <p><a href="https://docs.filma.biz/template-jwt/">JWTサンプル</a> は、動作確認のためにブラウザ内で <code>readonly</code> キーを使ってJWTを取得しています。通常の運用ではキーをサーバーに保管し、JWT取得処理をサーバーへ移してください。取得したJWTを使う一覧表示・再生処理は、その構成でも利用できます。</p>
 <p><a href="https://docs.filma.biz/template-no-auth/">動画埋め込みサンプル</a> は埋め込みHTMLの使用例です。<code>template-no-auth</code> という公開URLは維持していますが、以前のAPI一覧取得コードは廃止しています。</p>
+<h3 id="uploads-api">Uploads APIのサンプル</h3>
+<p>Rubyのサーバー（<code>server.rb</code>）とブラウザ画面（<code>index.html</code>）の一式で、ブラウザからの直接アップロード・一時停止と再開・状態照会・再生・削除を手元のパソコンで試せます。</p>
+<p>ダウンロード: <a href="../downloads/filma-upload-sample.zip">filma-upload-sample.zip</a></p>
+<p>Ruby 3.2以上と <code>webrick</code>、試験用の <code>fullaccess</code> キーが必要です。そのキーのアクセス許可ドメインに <code>127.0.0.1</code> を設定してください。詳しい手順は同梱の <code>README.md</code> を参照してください。</p>
+<p>APIキーは <code>server.rb</code> だけが保持し、ブラウザには渡しません。このサンプルは手元で試すためのもので、実際のサービスでは利用者の権限確認が必要です。</p>
+<p>仕様の詳細は <a href="../04-endpoints/#uploads-api">Uploads API</a> を参照してください。</p>
 
 
 

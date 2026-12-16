@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -421,13 +421,24 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#jwt_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        動画JWTの利用範囲
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#jwt_1" class="md-nav__link">
+  <a href="#jwt_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         JWTトークンの発行方法
@@ -572,7 +583,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#jwt_2" class="md-nav__link">
+  <a href="#jwt_3" class="md-nav__link">
     <span class="md-ellipsis">
       
         JWTセキュリティ特徴
@@ -911,13 +922,24 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#jwt_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        動画JWTの利用範囲
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#jwt_1" class="md-nav__link">
+  <a href="#jwt_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         JWTトークンの発行方法
@@ -1062,7 +1084,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#jwt_2" class="md-nav__link">
+  <a href="#jwt_3" class="md-nav__link">
     <span class="md-ellipsis">
       
         JWTセキュリティ特徴
@@ -1123,7 +1145,7 @@
 <p><code>readonly</code> / <code>fullaccess</code> では、移行対象として指定された例外組織に限り、キーの互換設定 <code>legacy_query_auth_enabled=true</code> の場合だけ利用できます。それ以外の組織は常に禁止です。新規キーの既定値は <code>false</code> です。</p>
 <p><code>embedded</code> は <code>POST /filmaapi/token</code> に限り <code>?api_key=YOUR_EMBEDDED_KEY</code> を使用できます。APIキーを付けたプレイヤーURLへの直接アクセスはできません。</p>
 <h3 id="jwt">JWT認証</h3>
-<p>JWTは以下の3つの方法で送信できます。以下の一覧取得例は <code>readonly</code> / <code>fullaccess</code> のJWT向けです。<code>embedded</code> のJWTは再生・配信・DRMにのみ利用できます。</p>
+<p>JWTは以下の3つの方法で送信できます。以下の一覧取得例は <code>readonly</code> / <code>fullaccess</code> の動画指定なしJWT向けです。<code>embedded</code> のJWTは再生・配信・DRMにのみ利用できます。</p>
 <h4 id="1-authorization">1. Authorization ヘッダー（推奨）</h4>
 <pre><code class="language-bash">curl -H &quot;Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...&quot; \
   &quot;https://filma.biz/filmaapi/storage&quot;
@@ -1136,7 +1158,12 @@
 <pre><code class="language-bash">curl &quot;https://filma.biz/filmaapi/storage?jwt=eyJhbGciOiJIUzI1NiJ9...&quot;
 </code></pre>
 <p><strong>注意</strong>: パラメータでのJWT送信はURLに記録される可能性があるため、セキュリティの観点からAuthorizationヘッダーまたはCookieの使用を推奨します。</p>
-<h3 id="jwt_1">JWTトークンの発行方法</h3>
+<h4 id="jwt_1">動画JWTの利用範囲</h4>
+<p>動画を指定して発行したAPIユーザーJWT（動画JWT）とStorage APIが返す再生URLのJWTは、発行元キーにかかわらず対象動画の再生（player・DASH・HLS・DRM）専用です。</p>
+<p>一覧・メタデータ取得・再生URL取得・削除・JWT発行／情報取得／リフレッシュなど、再生以外の操作は403 <code>media_token_playback_only</code> を返します。embeddedには専用の用途制限とエラーコードを適用し、UploadsではAPIユーザーJWTを403 <code>api_key_required</code> で拒否します。</p>
+<p>ダウンロードはAPIキー、動画指定なしJWT、会員JWT、ダウンロード用の期限付きURLで行います。ストリーミング用の期限付きURLは使用できません。</p>
+<p>動画指定なしJWT（<code>mediafile_id</code> がない、またはnull）は、キーの権限に応じて一覧・再生URL取得・リフレッシュにも利用できます。再生に必要な有効期間が残っていれば、そのまま再生にも使用できます。</p>
+<h3 id="jwt_2">JWTトークンの発行方法</h3>
 <h4 id="apijwt">APIキー認証でJWTトークン発行</h4>
 <p><code>readonly</code> / <code>fullaccess</code> のキーで、一覧取得などに利用するJWTを発行します。<code>mediafile_id</code> を省略すると、特定の動画に限定しないJWTになります。</p>
 <h5 id="x-api-key">X-Api-Keyヘッダーを使用（推奨）</h5>
@@ -1257,7 +1284,7 @@ curl -H &quot;Referer: https://any-domain.com/video.html&quot; \
      &quot;https://filma.biz/filmaapi/player/12345&quot;
 </code></pre>
 <p>ローカルHTTPサーバーからAPIキーで動作確認する場合も、この制限が適用されます。<code>localhost</code> や <code>127.0.0.1</code> など実際に使うホストをアクセス許可ドメインに登録してください。サーバー用キーにIP制限があれば、送信元IPも許可されている必要があります。</p>
-<h3 id="jwt_2">JWTセキュリティ特徴</h3>
+<h3 id="jwt_3">JWTセキュリティ特徴</h3>
 <ul>
 <li><strong>組織分離</strong>: 組織ごとに異なるシークレットキー</li>
 <li><strong>自動期限切れ</strong>: 通常はデフォルト1時間。embeddedの再生JWTは動画の長さに応じてサーバーが決定</li>

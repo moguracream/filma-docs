@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -438,7 +438,7 @@
   <a href="#apijwt" class="md-nav__link">
     <span class="md-ellipsis">
       
-        APIキー・埋め込みJWTの制限エラー
+        APIキー・JWTの制限エラー
       
     </span>
   </a>
@@ -586,7 +586,7 @@
   <a href="#apijwt" class="md-nav__link">
     <span class="md-ellipsis">
       
-        APIキー・埋め込みJWTの制限エラー
+        APIキー・JWTの制限エラー
       
     </span>
   </a>
@@ -653,7 +653,7 @@
 </tr>
 </tbody>
 </table>
-<h3 id="apijwt">APIキー・埋め込みJWTの制限エラー</h3>
+<h3 id="apijwt">APIキー・JWTの制限エラー</h3>
 <p>JSONの <code>error</code> に以下のコードが返されます。</p>
 <table>
 <thead>
@@ -683,6 +683,11 @@
 <td>403</td>
 <td><code>api_key_ip_access_denied</code></td>
 <td>サーバー用キーの許可IP範囲外です。接続元不明・保存された許可リストの不正も含みます</td>
+</tr>
+<tr>
+<td>403</td>
+<td><code>media_token_playback_only</code></td>
+<td>動画JWTで再生以外の操作を要求しています（利用できる認証方法は <a href="../02-authentication/">認証</a> を参照）。</td>
 </tr>
 <tr>
 <td>403</td>
@@ -726,7 +731,7 @@
   }
 }
 </code></pre>
-<p>期限切れのJWTは <code>POST /filmaapi/token/refresh</code> では更新できません。<code>readonly</code> / <code>fullaccess</code> ではサーバー側でAPIキーを使って再取得してください。embeddedの再生JWTは有効期間内でもリフレッシュできず、再取得にはembeddedキーと <code>mediafile_id</code> が必要です。</p>
+<p>期限切れのJWTは <code>POST /filmaapi/token/refresh</code> では更新できません。<code>readonly</code> / <code>fullaccess</code> ではサーバー側でAPIキーを使って再取得してください。リフレッシュは有効期間内の動画指定なしJWTのみ利用できます。embeddedの再生JWTは有効期間内でもリフレッシュできず、再取得にはembeddedキーと <code>mediafile_id</code> が必要です。</p>
 
 
 
