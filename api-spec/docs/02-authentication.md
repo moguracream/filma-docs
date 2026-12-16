@@ -47,7 +47,7 @@ curl -H "X-Api-Key: YOUR_READONLY_KEY" \
 
 ### JWT認証
 
-JWTは以下の3つの方法で送信できます。以下の一覧取得例は `readonly` / `fullaccess` のJWT向けです。`embedded` のJWTは再生・配信・DRMにのみ利用できます。
+JWTは以下の3つの方法で送信できます。以下の一覧取得例は `readonly` / `fullaccess` の動画指定なしJWT向けです。`embedded` のJWTは再生・配信・DRMにのみ利用できます。
 
 #### 1. Authorization ヘッダー（推奨）
 
@@ -70,6 +70,16 @@ curl "https://filma.biz/filmaapi/storage?jwt=eyJhbGciOiJIUzI1NiJ9..."
 ```
 
 **注意**: パラメータでのJWT送信はURLに記録される可能性があるため、セキュリティの観点からAuthorizationヘッダーまたはCookieの使用を推奨します。
+
+#### 動画JWTの利用範囲
+
+動画を指定して発行したAPIユーザーJWT（動画JWT）とStorage APIが返す再生URLのJWTは、発行元キーにかかわらず対象動画の再生（player・DASH・HLS・DRM）専用です。
+
+一覧・メタデータ取得・再生URL取得・削除・JWT発行／情報取得／リフレッシュなど、再生以外の操作は403 `media_token_playback_only` を返します。embeddedには専用の用途制限とエラーコードを適用し、UploadsではAPIユーザーJWTを403 `api_key_required` で拒否します。
+
+ダウンロードはAPIキー、動画指定なしJWT、会員JWT、ダウンロード用の期限付きURLで行います。ストリーミング用の期限付きURLは使用できません。
+
+動画指定なしJWT（`mediafile_id` がない、またはnull）は、キーの権限に応じて一覧・再生URL取得・リフレッシュにも利用できます。再生に必要な有効期間が残っていれば、そのまま再生にも使用できます。
 
 ### JWTトークンの発行方法
 

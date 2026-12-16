@@ -10,7 +10,7 @@
 | 404 | リソースが見つからない |
 | 500 | サーバー内部エラー |
 
-### APIキー・埋め込みJWTの制限エラー
+### APIキー・JWTの制限エラー
 
 JSONの `error` に以下のコードが返されます。
 
@@ -20,6 +20,7 @@ JSONの `error` に以下のコードが返されます。
 | 400 | `embedded_token_parameter_not_allowed` | embeddedで `expires_in`、`jwt_expires_at`、`show_all` を指定しています。falseなどの値でも拒否されるため、パラメータ自体を削除してください |
 | 403 | `api_key_query_auth_disabled` | サーバー用キーのURL認証が許可されていません。`X-Api-Key` ヘッダーへ変更してください |
 | 403 | `api_key_ip_access_denied` | サーバー用キーの許可IP範囲外です。接続元不明・保存された許可リストの不正も含みます |
+| 403 | `media_token_playback_only` | 動画JWTで再生以外の操作を要求しています（利用できる認証方法は [認証](02-authentication.md) を参照）。 |
 | 403 | `embedded_key_token_only` | embeddedキーは `POST /filmaapi/token` のみ利用できます。再生には取得したJWTを使用してください |
 | 403 | `embedded_token_playback_only` | embeddedのJWTで一般API・ダウンロード・トークン情報取得・再発行・更新を呼び出しています |
 | 403 | `invalid_embedded_token` | embeddedに必要な用途・組織・動画IDなどの条件を満たしていません。種類変更前のJWTではなく、embeddedキーで再取得してください |
@@ -53,4 +54,4 @@ JWT認証で期限切れやその他のエラーが発生した場合、詳細�
 }
 ```
 
-期限切れのJWTは `POST /filmaapi/token/refresh` では更新できません。`readonly` / `fullaccess` ではサーバー側でAPIキーを使って再取得してください。embeddedの再生JWTは有効期間内でもリフレッシュできず、再取得にはembeddedキーと `mediafile_id` が必要です。
+期限切れのJWTは `POST /filmaapi/token/refresh` では更新できません。`readonly` / `fullaccess` ではサーバー側でAPIキーを使って再取得してください。リフレッシュは有効期間内の動画指定なしJWTのみ利用できます。embeddedの再生JWTは有効期間内でもリフレッシュできず、再取得にはembeddedキーと `mediafile_id` が必要です。
