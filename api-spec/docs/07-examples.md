@@ -51,7 +51,7 @@ curl -H "X-Api-Key: YOUR_FULLACCESS_KEY" "https://filma.biz/filmaapi/dash/12345?
 
 #### サーバー用キーから取得したJWTを使用する例
 
-以下は `readonly` / `fullaccess` のJWT向けです。ブラウザに渡す場合は、最初のJWT取得処理をサーバー側で実行してください。
+以下は `readonly` / `fullaccess` の動画指定なしJWT向けです。ブラウザに渡す場合は、最初のJWT取得処理をサーバー側で実行してください。
 
 ```bash
 # 1. サーバー側で汎用JWTを取得（mediafile_idを省略）
@@ -139,7 +139,7 @@ function getFilmaToken(apiKey) {
 
 #### ブラウザ側でJWTを使用
 
-`showFiles` にアプリケーションのサーバーから受け取ったJWTを渡します。埋め込み用JWTでは一覧取得できません。
+`showFiles` には、アプリケーションのサーバーから受け取った動画指定なしJWTを渡します。埋め込み用JWTと動画JWTでは一覧取得できません。
 
 ```javascript
 function showFiles(token) {
@@ -181,3 +181,15 @@ function showFiles(token) {
 [JWTサンプル](https://docs.filma.biz/template-jwt/) は、動作確認のためにブラウザ内で `readonly` キーを使ってJWTを取得しています。通常の運用ではキーをサーバーに保管し、JWT取得処理をサーバーへ移してください。取得したJWTを使う一覧表示・再生処理は、その構成でも利用できます。
 
 [動画埋め込みサンプル](https://docs.filma.biz/template-no-auth/) は埋め込みHTMLの使用例です。`template-no-auth` という公開URLは維持していますが、以前のAPI一覧取得コードは廃止しています。
+
+### Uploads APIのサンプル
+
+Rubyのサーバー（`server.rb`）とブラウザ画面（`index.html`）の一式で、ブラウザからの直接アップロード・一時停止と再開・状態照会・再生・削除を手元のパソコンで試せます。
+
+ダウンロード: [filma-upload-sample.zip](downloads/filma-upload-sample.zip)
+
+Ruby 3.2以上と `webrick`、試験用の `fullaccess` キーが必要です。そのキーのアクセス許可ドメインに `127.0.0.1` を設定してください。詳しい手順は同梱の `README.md` を参照してください。
+
+APIキーは `server.rb` だけが保持し、ブラウザには渡しません。このサンプルは手元で試すためのもので、実際のサービスでは利用者の権限確認が必要です。
+
+仕様の詳細は [Uploads API](04-endpoints.md#uploads-api) を参照してください。

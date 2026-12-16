@@ -28,6 +28,226 @@
 
 embeddedはStorage・Customers・Entitlements・ダウンロードAPIを利用できません。再生JWTはトークン情報取得・再発行・リフレッシュにも利用できません。以下の一般APIの認証欄は、この制限を前提に読んでください。
 
+**動画JWTの利用範囲:**
+
+動画JWTは対象動画の再生専用で、利用範囲と403エラーの詳細は [認証](02-authentication.md) を参照してください。
+
+### Uploads API
+
+外部サービスのサーバーがfullaccess権限でアップロードを開始し、ブラウザはアップロード単位の短期トークンでFilmaへ直接チャンクを送信します。全チャンクがそろうと自動で結合・登録されます。完了要求は不要です。サーバーは状態を照会して、再生に使う親Mediafileの`mediafile_id`を取得します。
+
+- 開始・状態照会はサーバー側の`X-Api-Key: <fullaccessキー>`によるAPIキー認証だけを受け付けます。APIユーザーのJWT（filmajwt Cookieを含む）やURL由来のAPIキーで認証した要求は403 `api_key_required`になります。fullaccessキーはブラウザに渡さないでください。
+- チャンクのGET/POSTは`X-Upload-Token: <upload_token>`だけで認証します。APIキー・JWT認証は通りません。
+- 応答はJSONです。未受信チャンクの確認に対する204だけは本文を返しません。エラーは`{"error":"コード","message":"説明"}`です。
+- 応答時刻はJSTを明示したISO 8601（例：`2026-12-15T10:00:00+09:00`）です。
+- 基本チャンクサイズは2MB（`2097152`バイト）固定、番号は1から、推奨同時送信数は`max_parallel: 5`です。
+- **総数は切り上げではなく`max(floor(total_size / chunk_size), 1)`**です。最終チャンクのサイズは`total_size - chunk_size * (total_chunks - 1)`です。2MB未満のファイルは1チャンクとなり、2MB以上のファイルでは最終チャンクが2MB以上4MB未満になる場合があります。例えば5MB（`5242880`バイト）は2MBと3MBの2チャンクです。
+
+#### アップロード開始
+
+```
+POST /filmaapi/uploads
+```
+
+JSON本文で以下を指定します。
+
+| パラメータ名 | 型 | 必須 | 説明 |
+|---|---|---|---|
+| idempotency_key | string | ✓ | 組織内で一意の冪等キー。1〜128文字 |
+| folder_key | string | 条件付き | 1〜64文字。folder_idとどちらか一方だけ指定 |
+| folder_id | integer | 条件付き | 自組織のフォルダID（新規開始時は有効なフォルダに限る）。folder_keyとどちらか一方だけ指定 |
+| folder_name | string | - | 1〜100文字。folder_keyで新しくフォルダを作る場合の名前。省略時はfolder_key |
+| filename | string | ✓ | 1〜200文字。`/`・`\`・制御文字を含まず、File.basenameと一致する表示ファイル名 |
+| total_size | integer | ✓ | 総バイト数。1〜55,000,000,000 |
+| encode_drm | boolean | - | DRMエンコードを指定。既定false。JSONのtrue/falseまたは文字列"true"/"false" |
+| publish_on_ready | boolean | - | 作成するFilmaFileを公開にする。既定false。真偽値の形式はencode_drmと同じ |
+
+新しい冪等キーで開始する場合、`folder_key`が自組織の有効なフォルダに一致すればそのフォルダを使用し、無ければ作成します。同時作成の競合時も同じフォルダを使用します。論理削除済みフォルダのキーは再利用できます。`folder_name`は既存フォルダを改名しません。`folder_id`に対応する有効なフォルダが自組織に無ければ404です。DRMが禁止された組織からの新規開始要求で`encode_drm: true`を指定すると400です。
+
+新規作成は201、同じ組織・同じ`idempotency_key`で条件が一致する再要求は200です。既存行がある場合、有効なフォルダの検索・作成やDRM許可の再判定は行いません。`filename`・`total_size`・登録先フォルダ・`encode_drm`・`publish_on_ready`のどれかが違う場合は409 `idempotency_conflict`になり、フォルダは作成しません。フォルダは、`folder_id`指定なら既存行の登録先IDと、`folder_key`指定なら既存行の登録先フォルダのキー（論理削除済みも含む）と比較します。同時作成で冪等キーが競合した場合も、既存行を取得して同じ比較を行います。
+
+条件が一致した行は失効・結合再開を確認してから応答します。受信期限切れでexpiredになった行は410です。failedの行は期限超過後もfailedのままです。内部状態がuploadingで登録先フォルダが無効・削除済み・存在しない場合は、トークンを発行せず404 `folder_not_found`を返します。有効なフォルダへの受信中アップロードには、同じ`upload_id`で新しいトークンを発行し、古いトークンを無効にします。内部状態がuploading以外ならトークンは発行せず、`upload_token`・`token_expires_at`はnullです。結合中のまま1時間以上経過した行は、全チャンクがあれば結合を再試行します。
+
+同じ冪等キーで再要求した際、期限内のuploadingで全チャンクが保存済みなら、状態更新前に停止したものとして結合を再開します。
+
+登録後のFilmaFileが削除済み・無効、または存在しない場合、同じ冪等キー・同じ条件での再要求には、登録先フォルダも削除済みであっても200で同じ`upload_id`、`status: "deleted"`、`upload_token: null`を返します。新しいアップロードやフォルダは作成しません。
+
+開始要求の際に、同じ組織で`expires_at`を過ぎたアップロードのうち、次の3種類を合わせて最大20件、`expires_at`・IDの昇順で一度だけ取得して片付けます。
+
+- uploadingの行はexpiredにし、チャンクの置き場を削除します。
+- failedで片付け済みの印（`token_digest`のNULL化）がない行は、置き場ディレクトリを削除します。statusはfailedのまま、失敗工程・メッセージも保持します。
+- expiredまたはregisteredで片付け済みの印がなく、`token_expires_at`も過ぎた行は、状態を変えずに置き場ディレクトリを削除します。有効なトークンによるチャンクAPIの410／200を維持するため、トークンの失効を待ちます。joiningは片付け対象にしません。
+
+failed・expired・registeredは、置き場が残っていないことを確認し、状態が変わっていない行の`token_digest`と`token_expires_at`をNULLにして片付け済みとします。置き場が既にない場合も同様です。片付け済みの行は次回以降の候補から除外し、削除できずに置き場が残った行は再試行の対象に残します。置き場の有無にかかわらず、取得した行を20件の上限に含めます。サーバー用APIキーによる状態・エラー情報の照会は引き続き可能です。
+
+受信中からexpiredへ変更した直後や、登録後の照会時には、従来どおり置き場を即時削除します。状態確定後に処理が中断して置き場が残っても、上記の条件を満たした後の開始要求で片付けを再試行します。
+
+失敗時のチャンクは調査のため期限までは保持し、期限を過ぎた後の開始要求に伴う片付けで削除します。定期削除のcronはなく、期限到達と同時に削除されるわけではありません。
+
+```bash
+curl -X POST 'https://filma.biz/filmaapi/uploads' \
+  -H 'X-Api-Key: YOUR_FULLACCESS_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{"idempotency_key":"video-123","folder_key":"shop-001","folder_name":"サンプル店舗","filename":"movie.mp4","total_size":5242880,"encode_drm":false,"publish_on_ready":true}'
+```
+
+**応答例（201。再要求は同じ形式で200）：**
+
+```json
+{
+  "upload_id": "upl_0123456789abcdef0123456789abcdef0123456789abcdef",
+  "status": "uploading",
+  "chunk_url": "https://filma.biz/filmaapi/chunks/upl_0123456789abcdef0123456789abcdef0123456789abcdef",
+  "upload_token": "SHORT_LIVED_UPLOAD_TOKEN",
+  "token_expires_at": "2026-12-16T10:00:00+09:00",
+  "chunk_size": 2097152,
+  "total_chunks": 2,
+  "max_parallel": 5,
+  "folder_id": 123,
+  "expires_at": "2026-12-22T10:00:00+09:00"
+}
+```
+
+`upload_id`は`upl_`に小文字英数字が続く識別子です。トークンの有効期限は発行から24時間、アップロードの受信期限は作成から7日です。再発行で受信期限は延長されません。`chunk_url`はリクエストのscheme・hostから生成します。`status`の値は後述の状態照会と共通です。
+
+| HTTP | error | 意味 |
+|---|---|---|
+| 400 | invalid_params | 必須項目不足、型・長さ・ファイル名の不正、folder_keyとfolder_idの両方指定／両方省略 |
+| 400 | file_too_large | total_sizeが55,000,000,000を超過 |
+| 400 | drm_not_allowed | 新規開始要求で組織がDRM指定を禁止 |
+| 403 | api_key_required | 認証がX-Api-Keyヘッダー由来のAPIキー認証ではない |
+| 404 | folder_not_found | 新規開始時に自組織の有効なフォルダが見つからない、または再要求の状態確認後もuploadingで登録先フォルダが有効でない |
+| 409 | idempotency_conflict | 同じ冪等キーでアップロード条件が異なる |
+| 410 | upload_expired | 冪等キーに対応するアップロードがexpiredになっている |
+
+#### チャンクの受信状況・送信
+
+```
+GET  /filmaapi/chunks/:upload_id
+POST /filmaapi/chunks/:upload_id
+```
+
+すべての要求に`X-Upload-Token`ヘッダーが必要です。トークンはSHA-256のダイジェストで照合し、有効期限も検証します。開始ユーザーまたはその組織を無効化すると、発行済みのトークンも401になります。
+
+ブラウザからの要求では、`Origin`のホストが開始ユーザーの`api_access_domains`（改行区切り）のいずれかと完全一致、またはそのサブドメインである場合に、`access-control-allow-origin: <Origin>`と`vary: Origin`を付けます。この条件はエラー応答にも適用します。OPTIONSは共通CORSミドルウェアが処理し、`X-Upload-Token`のプリフライトを許可します。
+
+**GET：一覧**
+
+`chunk_number`も`resumableChunkNumber`も指定しないときは200で以下を返します。`received_chunks`は個数、`received_ranges`は両端を含む受信済み番号の連続範囲を昇順にした配列です。未受信は`[]`、結合・登録済み以降は`[[1, total_chunks]]`です。
+
+```json
+{
+  "upload_id": "upl_0123456789abcdef0123456789abcdef0123456789abcdef",
+  "status": "uploading",
+  "chunk_size": 2097152,
+  "total_chunks": 2,
+  "received_chunks": 1,
+  "received_ranges": [[1, 1]]
+}
+```
+
+**GET：単一チャンクの確認**
+
+`?chunk_number=N`（別名`resumableChunkNumber`）を付けると、受信済みなら200、未受信なら204（本文なし）を返します。結合中・登録済みは常に200です。番号は1〜total_chunksの整数です。
+
+**POST：multipartで送信**
+
+| パラメータ名 | 別名 | 必須 | 説明 |
+|---|---|---|---|
+| file | なし | ✓ | チャンクの実データ |
+| chunk_number | resumableChunkNumber | ✓ | 1〜total_chunksの整数 |
+| total_size | resumableTotalSize | - | 指定した場合は開始時のtotal_sizeとの一致が必要 |
+| total_chunks | resumableTotalChunks | - | 指定した場合は開始時のtotal_chunksとの一致が必要 |
+
+中立名と別名を両方指定して値が違う場合は400です。`file`の実サイズを番号から計算されるサイズと比較します。`resumableCurrentChunkSize`には依存せず、`resumableFilename`など表にない項目は無視します。クライアントが送ったファイル名はチャンクのパスに使用しません。
+
+チャンクは`.upload-<upload_id>/upload<安全な拡張子>.part<番号>`へ一時名でコピーしてからrenameします。同じサイズのパートが既にあれば上書きしません。最終番号のパートが保存済みのときだけ総数を確認し、全チャンクがそろったら条件付きUPDATEで結合権を取得した要求だけが結合します。別要求が結合ロックを保持して結果が返らない場合は失敗扱いにしません。
+
+内部状態がjoining・registeredなら保存せず200、failed・expiredなら410です。受信中のまま7日の期限を過ぎた場合も410です。結合・登録で入力検証やDB制約違反などの想定される失敗が起きた場合は失敗工程を記録し、チャンクは調査用に保持します。デッドロック・接続断など一時的なDB障害はfailedにせず、joiningのまま標準の例外処理へ伝播します。1時間以上経過した後の開始・状態照会で、全チャンクがあれば結合を再試行します。failedでは`expires_at`を過ぎると開始APIの片付けで置き場だけを削除し、failed状態とエラー情報は残します。登録には映像コーデック（vcodec）と音声コーデック（acodec）の両方が必要です。どちらかがない場合は結合時にfailed（stage: format）となります。
+
+登録後にファイルが削除され、APIのstatusがdeletedになっても、チャンクAPIでは登録済みと同じ扱いです。有効なアップロードトークンでの送信・照会は200となり、チャンクの保存や再結合は行いません。
+
+```bash
+curl -X POST 'https://filma.biz/filmaapi/chunks/upl_0123456789abcdef0123456789abcdef0123456789abcdef' \
+  -H 'X-Upload-Token: SHORT_LIVED_UPLOAD_TOKEN' \
+  -F 'chunk_number=1' -F 'file=@chunk1.bin'
+```
+
+**POSTの200応答：**
+
+```json
+{
+  "upload_id": "upl_0123456789abcdef0123456789abcdef0123456789abcdef",
+  "chunk_number": 1,
+  "total_chunks": 2,
+  "status": "uploading"
+}
+```
+
+POST応答に`received_chunks`は含めません。進捗はGETの一覧または状態照会で確認してください。チャンクAPIの監査ログは4xxの拒否だけを記録し、トークン検証後の拒否には組織・開始ユーザーを記録します。成功したチャンクの送信やトークン本体は記録しません。
+
+| HTTP | error | 意味 |
+|---|---|---|
+| 400 | invalid_chunk | 番号の不正、file不足、実サイズ・totalの不一致、中立名と別名の不一致 |
+| 401 | invalid_upload_token | トークンの不一致・期限切れ、開始ユーザーまたは組織の無効化 |
+| 404 | not_found | IDなし、または存在しないupload_id |
+| 410 | upload_closed | 受信期限切れ、または失敗・失効によって受付終了 |
+
+#### アップロードの状態照会
+
+```
+GET /filmaapi/uploads/:upload_id
+```
+
+X-Api-KeyヘッダーによるAPIキー認証とfullaccess権限が必要です。APIユーザーのJWT・Cookie認証やURL由来のキーによる認証は403 `api_key_required`になります。自組織の行だけを取得し、他組織のID・存在しないID・IDなしは404 `not_found`になります。
+
+| 応答フィールド | 内容 |
+|---|---|
+| upload_id | アップロードID |
+| status | uploading / processing / ready / failed / expired / deleted |
+| filename / total_size | 表示ファイル名／総バイト数 |
+| folder_id / folder_key | 登録先フォルダID／キー（キー未設定はnull） |
+| received_chunks / total_chunks | 受信済みの個数／総数。登録済みは総数と同じ |
+| filma_file_id | 登録されたFilmaFileのID。登録前はnull。削除後も突き合わせ用に返す |
+| mediafile_id | FilmaFileに対応する親MediafileのID。登録前またはFilmaFileが存在しない場合はnull。論理削除後も返す |
+| drm | 開始時のencode_drm |
+| published | FilmaFileが有効（enabledがenabled）な場合だけ公開期限を考慮した公開状態。それ以外はfalse |
+| error | failedのときだけ`{stage, retryable, drm, message}`。それ以外はnull |
+| expires_at / created_at / updated_at | 受信期限／作成日時／更新日時。すべてJSTのISO 8601 |
+
+`status`は照会するたびに次の順序で組み立てます。タスク処理の仕組みは変更しません。
+
+| 内部状態・条件 | APIのstatus | error |
+|---|---|---|
+| uploadingで受信期限を超過 | expired | null |
+| uploadingまたはjoining | uploading | null |
+| 結合・登録に失敗したfailed | failed | 記録した工程とメッセージ |
+| registeredでFilmaFileが存在しない、またはenabledがenabledでない | deleted（終端） | null |
+| registeredで最新encodeタスクがfinished | ready | null |
+| registeredで最新rsyncタスクがfailed | failed | stage: transfer、retryable: false |
+| registeredで最新encodeタスクがfailed | failed | stage: encode、retryable: false |
+| registeredで上記以外 | processing | null |
+
+`deleted`は、登録後に管理画面や`DELETE /filmaapi/storage/{id}`などでファイルが削除されたことを表す終端状態です。タスクの完了・失敗より先に判定するため、登録後のprocessing・ready・タスク失敗によるfailedからdeletedへ遷移します。`published`はfalse、`error`はnullとなり、同じ冪等キーの再要求やチャンク送信で受信中には戻りません。内部状態はregisteredのままとし、照会時にFilmaFileの有効状態から判定します。
+
+期限内のuploadingで全チャンクが保存済みの場合も、この照会で結合を再開します。joiningのまま1時間以上経過した場合は結合中に停止したものとみなし、全チャンクがあれば結合を再試行します。どちらも結合直前に登録先フォルダが有効か確認し、無効なら結合せずfailed（stage: register、message: `アップロード先のフォルダが削除されています。`）にします。
+
+タスクの失敗は`FilmaFile#task_status`が返す最新タスクで判断します。自動再試行は別のタスク行になるため、最新がfailedなら最終失敗です。
+
+| error.stage | 原因 | retryable |
+|---|---|---|
+| join | チャンク不足・サイズ不一致・I/O | true |
+| format | ffmpegで読めない、または必須の映像コーデック（vcodec）・音声コーデック（acodec）のどちらかがない | false |
+| resolution | 幅または高さが3840pxを超える | false |
+| size | サイズ上限超過 | false |
+| register | 登録失敗 | false |
+| transfer | 転送タスク失敗 | false |
+| encode | エンコードタスク失敗 | false |
+
+`error.drm`は開始時の`encode_drm`です。`retryable`は失敗の分類であり、failedの同じ行を開始要求で受信中に戻す機能ではありません。
+
+登録された`mediafile_id`による再生トークン発行は、既存の[JWT認証API](#jwtapi)（`POST /filmaapi/token`）を使用します。
+
 ### JWT認証API
 
 JWTトークンの発行・情報取得・更新を行います。
@@ -47,7 +267,7 @@ APIキーを使用してJWTトークンを発行します。発行されたJWT�
 | api_key | string | * | - | APIキー。サーバー用キーはX-Api-Keyヘッダーで指定。embeddedはクエリ指定も可能 |
 | expires_in | integer | - | 3600 | 通常のJWT有効期限（秒）。最大7日間（604800秒）。embeddedでは指定不可 |
 | jwt_expires_at | string | - | - | JWT有効期限をISO 8601形式で指定（expires_inより優先）。embeddedでは指定不可 |
-| mediafile_id | integer | 条件付き | - | Mediafile ID（Storage APIのFilmaFile IDとは別）。embeddedでは必須。サーバー用キーでは省略可能 |
+| mediafile_id | integer | 条件付き | - | Mediafile ID（Storage APIのFilmaFile IDとは別）。指定時は対象動画の再生専用JWTを発行。embeddedでは必須。サーバー用キーでは省略可能 |
 | playback_token | boolean | - | false | trueで再生時間に応じた有効期間の動画限定JWTを発行（mediafile_idが必要）。embeddedは省略しても再生専用 |
 
 **ページ埋め込み用キー（embedded）:**
@@ -128,16 +348,15 @@ curl -X POST "https://filma.biz/filmaapi/token" \
 | scope | string | embeddedの場合はplayback固定 |
 | organization_id | integer | embeddedの場合は対象組織ID |
 | auth_method | string | 認証方法（api_key, session_login, jwt_refresh等。embeddedはembed_key） |
-| mediafile_id | integer \| null | メディアファイル固有JWT時のファイルID。指定時はそのファイルのみアクセス可能 |
+| mediafile_id | integer \| null | メディアファイル固有JWT時のファイルID。指定時は対象動画の再生専用 |
 | iat | integer | トークン発行時刻（UnixTimestamp） |
 | exp | integer | トークン有効期限（UnixTimestamp） |
 
 **メディアファイル固有JWT:**
 
-- `mediafile_id`を指定してJWTを発行した場合、そのJWTは指定されたメディアファイルのみアクセス可能
+- 対象動画の再生専用で、用途制限は [認証](02-authentication.md) を参照してください。
 - ストリーミングやプレイヤーアクセス時に、JWTのmediafile_idとリクエストされたファイルIDが一致しない場合は基本的に403エラー
 - 例外として、DASHストリーミングでは「同一親メディア配下の音声」「同一解像度の動画」に限り別IDのアクセスを許可
-- セキュリティ強化により不正なアクセスを防止
 
 **JWTトークンCookie設定（HTTPS環境、embedded以外）:**
 ```
@@ -168,7 +387,7 @@ Set-Cookie: filmajwt=eyJhbGciOiJIUzI1NiJ9...; Expires=Mon, 01 Jan 2024 12:00:00 
 GET /filmaapi/token
 ```
 
-現在の認証情報を取得します。`readonly` / `fullaccess` のAPIキーまたはJWTを使用できます。embeddedのキー・JWTでは利用できません。
+現在の認証情報を取得します。`readonly` / `fullaccess` のAPIキーまたは動画指定なしJWTを使用できます。embeddedのキー・JWTでは利用できません。
 
 **パラメータ:**
 
@@ -177,7 +396,7 @@ GET /filmaapi/token
 | jwt | string | * | - | JWTトークン（Authorizationヘッダー、Cookie、またはクエリで指定）。APIキー認証時は不要 |
 | api_key | string | * | - | サーバー用APIキー（X-Api-Keyヘッダーで指定）。JWT認証時は不要 |
 
-**認証:** APIキー認証、JWT認証、またはCookie認証（embeddedは不可）
+**認証:** APIキー認証、動画指定なしJWT認証、またはそのCookie認証（embeddedは不可）
 
 **リクエスト例:**
 
@@ -205,7 +424,7 @@ curl -H "Authorization: Bearer <jwt_token>" \
 POST /filmaapi/token/refresh
 ```
 
-有効な `readonly` / `fullaccess` のJWTを使用して新しいトークンを発行します。embeddedの再生JWTは更新できません。期限切れのJWTはリフレッシュできないため、APIキーで再取得してください。
+有効な `readonly` / `fullaccess` の動画指定なしJWTを使用して新しいトークンを発行します。embeddedの再生JWTは更新できません。期限切れのJWTはリフレッシュできないため、APIキーで再取得してください。
 
 **パラメータ:**
 
@@ -245,7 +464,7 @@ curl -X POST "https://filma.biz/filmaapi/token/refresh" \
 
 ### Storage API
 
-ファイルの管理と配信を行います。embeddedのキー・JWTでは利用できません。
+`readonly` / `fullaccess` のAPIキーまたは動画指定なしJWTでファイルの管理と配信を行い、返される再生URLのJWTは対象動画の再生専用です。embeddedのキー・JWTでは利用できません。
 
 #### 共通パラメータ
 
@@ -271,7 +490,7 @@ curl -H "X-Api-Key: your_api_key" \
 **動作:**
 
 - 指定された日時まで有効なJWTトークンが自動生成される
-- 生成されたJWTは該当メディアファイル専用（mediafile_id付き）
+- 生成されたJWTは該当メディアファイルの再生専用（mediafile_id付き）
 - プレイヤーURLと埋め込みコードに含まれるすべてのJWTトークンに適用
 - 無効な日時形式の場合は400エラー
 
@@ -797,20 +1016,13 @@ GET /filmaapi/storage/folders/{id}
 
 #### ファイルアップロード
 
-```
-POST /filmaapi/storage
-```
+ファイルのアップロードは、Storage APIではなく[Uploads API](#uploads-api)で行います。
 
-**権限:** fullaccess権限が必要
+- 開始：`POST /filmaapi/uploads`
+- チャンクの送信：`/filmaapi/chunks/:upload_id`
+- 状態の照会：`GET /filmaapi/uploads/:upload_id`
 
-**パラメータ:**
-
-| パラメータ名 | 型 | 必須 | デフォルト | 説明 |
-|---|---|---|---|---|
-| api_key | string | * | - | APIキー（JWT認証時は不要） |
-| jwt | string | * | - | JWTトークン（APIキー認証時は不要） |
-
-*注: 現在未実装です。*
+`POST /filmaapi/storage`は提供していません（404を返します）。
 
 #### ファイル削除
 
@@ -853,36 +1065,6 @@ DELETE /filmaapi/storage/{id}
 - 削除されたファイルは、通常のAPI呼び出しでは取得できなくなります
 - 削除されたファイルは、配信対象外として扱われます
 
-### Encode API
-
-動画エンコーディングの管理を行います。
-
-*注: 以下のエンドポイントは現在未実装です。*
-
-#### エンコード状況取得
-
-```
-GET /filmaapi/encode/{id}
-```
-
-**権限:** fullaccess権限が必要
-
-#### エンコード開始
-
-```
-POST /filmaapi/encode
-```
-
-**権限:** fullaccess権限が必要
-
-#### エンコード削除
-
-```
-DELETE /filmaapi/encode/{id}
-```
-
-**権限:** fullaccess権限が必要
-
 ### Player API
 
 動画プレイヤーの表示を行います。embeddedの場合は先に `POST /filmaapi/token` で再生JWTを取得し、そのJWTを渡してください。APIキーによる直接再生はできません。embeddedのJWTはプレイヤーや配信処理で期限を延長しません。
@@ -924,6 +1106,8 @@ GET /filmaapi/player/{id}
 ### Download API
 
 ファイルのダウンロード先となる署名付きURLへリダイレクトします。embeddedのキー・JWTでは利用できません。
+
+APIキー、動画指定なしJWT、会員JWT、ダウンロード用の期限付きURLで行い、ストリーミング用の期限付きURLは使用できません。
 
 ```
 GET /filmaapi/download/{id}
@@ -1054,7 +1238,7 @@ HEAD /filmaapi/hls/{id}.m3u8
 DRM（Widevine/FairPlay/PlayReady）ライセンスの取得を行います。
 Filma APIキー認証またはJWT認証が必要です。
 
-Widevine・FairPlayライセンス要求がFilmaサーバー内で失敗した場合は、`[Filma][DRM_LICENSE_FAILURE]`タグ、DRM方式、処理段階、固定理由コード、HTTP状態、認証済みのMediafile・組織・会員ID、アクセス先URL、送信元IPアドレスをEgalite技術ログへ記録します。JWT、APIキー、ライセンス要求・応答本文、URLのクエリ文字列は記録しません。DRM失敗はアクセス解析の成否には反映しません。現在のプレイヤーが外部ライセンスサーバーへ直接要求するPlayReadyと、Filmaサーバーへ到達しないクライアント側エラーは記録対象外です。
+Widevine・FairPlayライセンス要求がFilmaサーバー内で失敗した場合は、`[Filma][DRM_LICENSE_FAILURE]`タグ、DRM方式、処理段階、固定理由コード、HTTP状態、認証済みのMediafile・組織・会員ID、アクセス先URL、送信元IPアドレスをEgalite技術ログへ記録します。Widevineのライセンス発行段階（`phase=license_issuance`）で`license_server_rejected`または`license_data_missing`となった場合は、固定理由コードの直後に要求種別（`request_type=certificate`は証明書要求、`request_type=license`はライセンス要求）を追加します。Widevineライセンスサーバーが拒否した場合は、サーバーが返した状態コード（`server_status`、英数字と`_`のみ・最大64文字）をHTTP状態の直後に追加します。状態コードの英数字と`_`以外は`_`に置換し、未設定または空の場合は`missing`を記録します。この状態コードのみを抽出して記録し、JWT、APIキー、ライセンス要求・応答本文、URLのクエリ文字列は記録しません。DRM失敗はアクセス解析の成否には反映しません。現在のプレイヤーが外部ライセンスサーバーへ直接要求するPlayReadyと、Filmaサーバーへ到達しないクライアント側エラーは記録対象外です。
 
 **DRMを利用できない組織（DRMライセンス共通）:**
 
