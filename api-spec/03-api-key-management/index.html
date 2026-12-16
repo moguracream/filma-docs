@@ -931,6 +931,7 @@
 </ol>
 <h4 id="5-api">5. APIキーの利用</h4>
 <p>新規キーは <code>embedded</code> です。ファイル一覧などの一般APIをサーバーから利用する場合は、API種類を <code>readonly</code> または必要に応じて <code>fullaccess</code> に変更します。既存キーの種類はアプリケーションからは自動変更されませんが、後述のリリース時の移行SQLで変更される場合があります。</p>
+<p>会員・視聴権APIは、参照も含めて <code>X-Api-Key</code> ヘッダーの <code>fullaccess</code> キーが必要です（GET/HEADの <code>/filmaapi/entitlements/items</code>・<code>/filmaapi/entitlements/skus</code> 候補一覧を除く）。JWT・URLのキー・<code>readonly</code> は使用できません。</p>
 <pre><code class="language-bash"># 例: ファイル一覧の取得
 curl -H &quot;X-Api-Key: YOUR_SERVER_API_KEY&quot; &quot;https://filma.biz/filmaapi/storage&quot;
 </code></pre>

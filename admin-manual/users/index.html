@@ -1302,6 +1302,7 @@
 </tbody>
 </table>
 <p>embeddedのキーや再生JWTでは、ファイル一覧・会員管理・視聴権管理・ダウンロード・JWT更新は利用できません。</p>
+<p>会員・視聴権APIは、参照も含めて <code>X-Api-Key</code> ヘッダーの <code>fullaccess</code> キーが必要です（GET/HEADの <code>/filmaapi/entitlements/items</code>・<code>/filmaapi/entitlements/skus</code> 候補一覧を除く）。JWT・URLのキー・<code>readonly</code> は使用できません。</p>
 <h2 id="api_2">デフォルトのAPIユーザー</h2>
 <ul>
 <li>初期アカウント発行時に <code>API_EMBEDDED</code>（ページ埋め込み用）として自動作成されます</li>

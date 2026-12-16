@@ -1150,17 +1150,6 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#jwt" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        JWT認証（推奨）の準備
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#payer_email" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1374,17 +1363,6 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#jwt" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        JWT認証（推奨）の準備
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#payer_email" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1508,28 +1486,14 @@
 <li><strong>Filmaの視聴権付与APIを呼ぶ</strong></li>
 </ol>
 <h2 id="filma-api">Filma APIの利用方法</h2>
-<p>Filma APIは <strong>JWT認証（推奨）</strong> と <strong>APIキー認証</strong> の両方に対応しています。
-以下では、わかりやすさのためAPIキーの例に加えて、JWTの例も併記します。</p>
-<p>この連携にはサーバー用の <code>readonly</code> / <code>fullaccess</code> キーを使用し、IPN受信サーバーで保管してください。新規キーの既定値である <code>embedded</code> と、その再生JWTでは会員・視聴権APIを利用できません。API種類は組織管理者が「API設定編集」で変更します。</p>
-<p>APIキーは <code>X-Api-Key</code> ヘッダーで送信します。アクセス許可IP／CIDRを設定している場合は、IPN受信サーバーからFilmaへ接続するときの送信元IPを許可してください。</p>
-<h3 id="jwt">JWT認証（推奨）の準備</h3>
-<p>まずサーバー用APIキーでJWTトークンを取得し、そのトークンを以後のAPI呼び出しで利用します。<code>mediafile_id</code> は指定しません。</p>
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="s2">"https://filma.biz/filmaapi/token"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-H<span class="w"> </span><span class="s2">"X-Api-Key: &lt;サーバー用APIキー&gt;"</span>
-</code></pre></div>
-<p>レスポンスの <code>token</code> を取り出し、以降のリクエストで以下のように渡します。</p>
-<div class="highlight"><pre><span></span><code>-H<span class="w"> </span><span class="s2">"Authorization: Bearer &lt;JWTトークン&gt;"</span>
-</code></pre></div>
+<p>この連携の会員・視聴権APIには、<code>X-Api-Key</code> ヘッダーで送る <code>fullaccess</code> キーのみを使用します。JWT・URLのキー・<code>readonly</code>・<code>embedded</code> は利用できません。API種類は組織管理者が「API設定編集」で <code>fullaccess</code> に変更します。</p>
+<p>キーはIPN受信サーバーに保管し、ブラウザへ渡さないでください。アクセス許可IP／CIDRを設定している場合は、IPN受信サーバーからFilmaへ接続するときの送信元IPを許可してください。</p>
 <h3 id="payer_email">会員の検索（payer_emailで照合）</h3>
 <p>まず、IPNで受け取った <code>payer_email</code> に一致するFilma会員が既に存在するかを確認します。
 会員一覧APIはメールアドレスの部分一致検索に対応しているため、完全一致させたい場合は <code>query</code> にメール全体を渡します。</p>
-<p><strong>APIキー認証の例（簡易）</strong>
+<p><strong>fullaccess キーによる認証の例</strong>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-X<span class="w"> </span>GET<span class="w"> </span><span class="s2">"https://filma.biz/filmaapi/customers?status=enabled&amp;query=buyer%40example.com"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-H<span class="w"> </span><span class="s2">"X-Api-Key: &lt;サーバー用APIキー&gt;"</span>
-</code></pre></div></p>
-<p><strong>JWT認証の例（推奨）</strong>
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-X<span class="w"> </span>GET<span class="w"> </span><span class="s2">"https://filma.biz/filmaapi/customers?status=enabled&amp;query=buyer%40example.com"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer &lt;JWTトークン&gt;"</span>
+<span class="w">  </span>-H<span class="w"> </span><span class="s2">"X-Api-Key: &lt;fullaccessキー&gt;"</span>
 </code></pre></div></p>
 <ul>
 <li><code>query</code>: 検索文字列（メールアドレスはURLエンコードします）</li>
@@ -1540,16 +1504,9 @@
 該当会員がいなければ、次の手順で会員を作成します。</p>
 <h3 id="_3">会員が存在しない場合の作成</h3>
 <p>Filma会員作成APIを使います（現行仕様では <code>email</code> と <code>name</code> が必須です。氏名を運用しない場合はメールアドレスなどを代入してください）。</p>
-<p><strong>APIキー認証の例（簡易）</strong>
+<p><strong>fullaccess キーによる認証の例</strong>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="s2">"https://filma.biz/filmaapi/customers"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-H<span class="w"> </span><span class="s2">"X-Api-Key: &lt;サーバー用APIキー&gt;"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-d<span class="w"> </span><span class="s2">"email=buyer@example.com"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-d<span class="w"> </span><span class="s2">"name=buyer@example.com"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-d<span class="w"> </span><span class="s2">"notes=PayPal購入で自動作成"</span>
-</code></pre></div></p>
-<p><strong>JWT認証の例（推奨）</strong>
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="s2">"https://filma.biz/filmaapi/customers"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer &lt;JWTトークン&gt;"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-H<span class="w"> </span><span class="s2">"X-Api-Key: &lt;fullaccessキー&gt;"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-d<span class="w"> </span><span class="s2">"email=buyer@example.com"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-d<span class="w"> </span><span class="s2">"name=buyer@example.com"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-d<span class="w"> </span><span class="s2">"notes=PayPal購入で自動作成"</span>
@@ -1565,20 +1522,10 @@
 <li>skuスコープ（特殊用途）
   <code>POST https://filma.biz/filmaapi/customers/entitlements/:customer_id?scope_type=sku&amp;sku_id=&lt;sku_id&gt;</code></li>
 </ul>
-<p><strong>APIキー認証の例（簡易）</strong>
+<p><strong>fullaccess キーによる認証の例</strong>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span><span class="s2">"https://filma.biz/filmaapi/customers/entitlements/1234?scope_type=item&amp;item_id=5678"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-H<span class="w"> </span><span class="s2">"X-Api-Key: &lt;サーバー用APIキー&gt;"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-d<span class="w"> </span><span class="s2">"starts_at="</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-d<span class="w"> </span><span class="s2">"expires_at="</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-d<span class="w"> </span><span class="s2">"status=active"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-d<span class="w"> </span><span class="s2">"source=paypal"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-d<span class="w"> </span><span class="s2">"notes=PayPal IPN"</span>
-</code></pre></div></p>
-<p><strong>JWT認証の例（推奨）</strong>
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span><span class="s2">"https://filma.biz/filmaapi/customers/entitlements/1234?scope_type=item&amp;item_id=5678"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer &lt;JWTトークン&gt;"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-H<span class="w"> </span><span class="s2">"X-Api-Key: &lt;fullaccessキー&gt;"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-d<span class="w"> </span><span class="s2">"starts_at="</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-d<span class="w"> </span><span class="s2">"expires_at="</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-d<span class="w"> </span><span class="s2">"status=active"</span><span class="w"> </span><span class="se">\</span>

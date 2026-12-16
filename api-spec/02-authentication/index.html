@@ -1119,6 +1119,7 @@
 <li><strong>APIキー認証</strong> - <code>X-Api-Key</code>ヘッダー（クエリパラメータはキーの種類・互換設定による制限あり）</li>
 <li><strong>JWT認証</strong> - JWTトークンベース認証（Bearer Token、Cookie、クエリパラメータ）</li>
 </ol>
+<p>会員・視聴権API（Customers API / Entitlements API）は <code>X-Api-Key</code> ヘッダーの <code>fullaccess</code> キーのみ利用できます。JWT（Cookieを含む）・URLのキー・<code>readonly</code> は使用できません。GET/HEADの <code>/filmaapi/entitlements/items</code>・<code>/filmaapi/entitlements/skus</code> 候補一覧は例外で、従来どおりAPIキー認証または管理者JWT認証を利用できます。</p>
 <h3 id="_3">認証方法の優先順位</h3>
 <p>複数の認証情報が提供された場合、以下の優先順位で認証を試行します：</p>
 <ol>
@@ -1194,7 +1195,7 @@
 <h3 id="_4">権限レベル</h3>
 <ul>
 <li><strong>embedded</strong>: 新規キーのデフォルト。ページ埋め込み専用で、APIキーで許可するのは <code>POST /filmaapi/token</code> による公開動画の短期再生JWT発行だけです。<code>mediafile_id</code> が必須で、<code>expires_in</code>、<code>jwt_expires_at</code>、<code>show_all</code> は指定できません。</li>
-<li><strong>readonly</strong>: 読み取り専用権限</li>
+<li><strong>readonly</strong>: 読み取り専用権限（会員・視聴権APIは上記の候補一覧のみ利用可能）</li>
 <li><strong>fullaccess</strong>: 読み取り・書き込み権限</li>
 </ul>
 <p><code>embedded</code> のJWTは <code>api_type: embedded</code>、<code>auth_method: embed_key</code>、<code>scope: playback</code>、<code>organization_id</code>、<code>mediafile_id</code>、<code>exp</code> を持ちます。プレイヤー表示・DASH・HLS・DRMにのみ使用でき、storage・会員・視聴権・ダウンロード・JWT発行／更新APIには使用できません。配信処理でも元のJWTと期限を維持します。</p>

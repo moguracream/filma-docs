@@ -671,6 +671,7 @@
 <li>新規APIキーの既定値は <code>embedded</code>（公開動画の再生JWT発行専用）です。ファイル一覧などの一般APIには <code>readonly</code> / <code>fullaccess</code> を使用します</li>
 <li><code>readonly</code> / <code>fullaccess</code> はサーバーに保管し、<code>X-Api-Key</code> ヘッダーで送信します。ブラウザにはサーバーで取得したJWTを渡します</li>
 <li><code>fullaccess</code> 権限が必要な操作はエンドポイントごとに明記されています</li>
+<li>会員・視聴権APIは <code>X-Api-Key</code> ヘッダーの <code>fullaccess</code> キーのみ利用できます（GET/HEADの <code>/entitlements/items</code>・<code>/entitlements/skus</code> 候補一覧を除く）。JWT・URLのキー・<code>readonly</code> は使用できません</li>
 <li>ドメインアクセス制限は APIキー認証時のみ適用され、JWT認証には適用されません</li>
 <li>IP／CIDR制限はサーバー用APIキーの認証時に適用され、embeddedやJWT認証には適用されません</li>
 <li>ページングは1リクエストあたり最大100件です</li>

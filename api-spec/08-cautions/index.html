@@ -514,6 +514,7 @@
 <ul>
 <li>APIキー認証またはJWT認証が各リクエストに必要です</li>
 <li>JWT認証は3つの方法（Authorization header、Cookie、<code>jwt</code> クエリパラメータ）で利用可能です</li>
+<li>会員・視聴権APIは <code>X-Api-Key</code> ヘッダーの <code>fullaccess</code> キーのみ利用できます（GET/HEADの <code>/entitlements/items</code>・<code>/entitlements/skus</code> 候補一覧を除く）。JWT・URLのキー・<code>readonly</code> は使用できません</li>
 <li><code>readonly</code> / <code>fullaccess</code> のキーはサーバーに保管し、<code>X-Api-Key</code> ヘッダーで送信してください。URLの <code>api_key</code> は例外組織の互換設定が有効な場合に限られます</li>
 <li>ブラウザで一覧取得や再生を行う場合は、サーバーで取得したJWTを渡してください。会員認証や視聴権の確認はアプリケーション側の要件に合わせて行います</li>
 <li><code>embedded</code> は公開動画の再生JWT発行専用です。一般API・ダウンロード・JWTのリフレッシュには利用できません</li>

@@ -446,6 +446,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#drm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        登録済み動画のDRM化エラー
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#jwt" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -594,6 +605,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#drm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        登録済み動画のDRM化エラー
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#jwt" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -648,6 +670,10 @@
 <td>リソースが見つからない</td>
 </tr>
 <tr>
+<td>409</td>
+<td>現在の状態では実行不可（アップロード条件の競合、DRM化の準備未完了など）</td>
+</tr>
+<tr>
 <td>500</td>
 <td>サーバー内部エラー</td>
 </tr>
@@ -673,6 +699,16 @@
 <td>400</td>
 <td><code>embedded_token_parameter_not_allowed</code></td>
 <td>embeddedで <code>expires_in</code>、<code>jwt_expires_at</code>、<code>show_all</code> を指定しています。falseなどの値でも拒否されるため、パラメータ自体を削除してください</td>
+</tr>
+<tr>
+<td>403</td>
+<td><code>api_key_required</code></td>
+<td>Uploads APIの開始・状態照会、登録済み動画のDRM化API、会員・視聴権API（GET/HEADのitems・skus候補一覧を除く）には、X-Api-Keyヘッダー由来のAPIキー認証が必要です</td>
+</tr>
+<tr>
+<td>403</td>
+<td><code>fullaccess_required</code></td>
+<td>Uploads APIの開始・状態照会、登録済み動画のDRM化API、会員・視聴権API（GET/HEADのitems・skus候補一覧を除く）にはfullaccess権限のキーが必要です</td>
 </tr>
 <tr>
 <td>403</td>
@@ -718,6 +754,35 @@
   &quot;message&quot;: &quot;Use the X-Api-Key header for this API key&quot;
 }
 </code></pre>
+<h3 id="drm">登録済み動画のDRM化エラー</h3>
+<p>開始・状況照会の仕様は<a href="../04-endpoints/#storage-drm">登録済み動画のDRM化</a>を参照してください。拒否時のJSONは<code>{error, message}</code>です。</p>
+<table>
+<thead>
+<tr>
+<th>HTTP</th>
+<th>error</th>
+<th>原因と対処</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>400</td>
+<td><code>drm_not_allowed</code></td>
+<td>新規開始時に組織でDRM化が許可されていません</td>
+</tr>
+<tr>
+<td>404</td>
+<td><code>not_found</code></td>
+<td>他組織・削除済み・存在しないファイル、IDなし、数字以外のIDです</td>
+</tr>
+<tr>
+<td>409</td>
+<td><code>not_ready</code></td>
+<td>初回エンコードが正常完了していない、または別のエンコードが未完了です。準備完了後に再実行してください</td>
+</tr>
+</tbody>
+</table>
+<p>DRM化自体が失敗した場合、状況照会はHTTP 200、<code>status: "failed"</code>と利用者向けの<code>error.message</code>を返します。もう一度開始要求を送ると再実行できます。</p>
 <h3 id="jwt">JWT認証エラーの詳細レスポンス</h3>
 <p>JWT認証で期限切れやその他のエラーが発生した場合、詳細なエラー情報がJSON形式で返されます：</p>
 <pre><code class="language-json">{

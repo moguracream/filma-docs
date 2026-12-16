@@ -620,6 +620,56 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#drm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        登録済み動画のDRM化
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="登録済み動画のDRM化">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#drm_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DRM化の開始
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#drm_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DRM化の状況照会
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#drmapi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DRM化APIのエラー
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#_17" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1366,6 +1416,56 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#drm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        登録済み動画のDRM化
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="登録済み動画のDRM化">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#drm_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DRM化の開始
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#drm_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DRM化の状況照会
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#drmapi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DRM化APIのエラー
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#_17" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1910,6 +2010,11 @@
 <td>認証がX-Api-Keyヘッダー由来のAPIキー認証ではない</td>
 </tr>
 <tr>
+<td>403</td>
+<td>fullaccess_required</td>
+<td>アップロードの開始・状態照会にはfullaccess権限のキーが必要</td>
+</tr>
+<tr>
 <td>404</td>
 <td>folder_not_found</td>
 <td>新規開始時に自組織の有効なフォルダが見つからない、または再要求の状態確認後もuploadingで登録先フォルダが有効でない</td>
@@ -2072,7 +2177,7 @@ POST /filmaapi/chunks/:upload_id
 </tr>
 <tr>
 <td>drm</td>
-<td>開始時のencode_drm</td>
+<td>アップロード開始時のencode_drm</td>
 </tr>
 <tr>
 <td>published</td>
@@ -2088,53 +2193,54 @@ POST /filmaapi/chunks/:upload_id
 </tr>
 </tbody>
 </table>
-<p><code>status</code>は照会するたびに次の順序で組み立てます。タスク処理の仕組みは変更しません。</p>
+<p>登録後にStorage APIや管理画面でDRM化しても、Uploadsの<code>status</code>はreadyのまま変わらず、応答の<code>drm</code>もアップロード開始時の指定値のままです。DRM化の進行状況は<a href="#storage-drm">登録済み動画のDRM化</a>で確認してください。</p>
+<p><code>status</code>は照会するたびに次の順序で判定します。</p>
 <table>
 <thead>
 <tr>
-<th>内部状態・条件</th>
+<th>状態・条件</th>
 <th>APIのstatus</th>
 <th>error</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>uploadingで受信期限を超過</td>
+<td>受信中に受信期限を超過</td>
 <td>expired</td>
 <td>null</td>
 </tr>
 <tr>
-<td>uploadingまたはjoining</td>
+<td>受信中または結合中</td>
 <td>uploading</td>
 <td>null</td>
 </tr>
 <tr>
-<td>結合・登録に失敗したfailed</td>
+<td>結合・登録に失敗</td>
 <td>failed</td>
 <td>記録した工程とメッセージ</td>
 </tr>
 <tr>
-<td>registeredでFilmaFileが存在しない、またはenabledがenabledでない</td>
+<td>登録後にファイルが削除された</td>
 <td>deleted（終端）</td>
 <td>null</td>
 </tr>
 <tr>
-<td>registeredで最新encodeタスクがfinished</td>
+<td>登録後の初回エンコードが正常完了</td>
 <td>ready</td>
 <td>null</td>
 </tr>
 <tr>
-<td>registeredで最新rsyncタスクがfailed</td>
+<td>登録後の転送に失敗</td>
 <td>failed</td>
 <td>stage: transfer、retryable: false</td>
 </tr>
 <tr>
-<td>registeredで最新encodeタスクがfailed</td>
+<td>登録後の初回エンコードに失敗</td>
 <td>failed</td>
 <td>stage: encode、retryable: false</td>
 </tr>
 <tr>
-<td>registeredで上記以外</td>
+<td>登録後に上記以外</td>
 <td>processing</td>
 <td>null</td>
 </tr>
@@ -2142,7 +2248,7 @@ POST /filmaapi/chunks/:upload_id
 </table>
 <p><code>deleted</code>は、登録後に管理画面や<code>DELETE /filmaapi/storage/{id}</code>などでファイルが削除されたことを表す終端状態です。タスクの完了・失敗より先に判定するため、登録後のprocessing・ready・タスク失敗によるfailedからdeletedへ遷移します。<code>published</code>はfalse、<code>error</code>はnullとなり、同じ冪等キーの再要求やチャンク送信で受信中には戻りません。内部状態はregisteredのままとし、照会時にFilmaFileの有効状態から判定します。</p>
 <p>期限内のuploadingで全チャンクが保存済みの場合も、この照会で結合を再開します。joiningのまま1時間以上経過した場合は結合中に停止したものとみなし、全チャンクがあれば結合を再試行します。どちらも結合直前に登録先フォルダが有効か確認し、無効なら結合せずfailed（stage: register、message: <code>アップロード先のフォルダが削除されています。</code>）にします。</p>
-<p>タスクの失敗は<code>FilmaFile#task_status</code>が返す最新タスクで判断します。自動再試行は別のタスク行になるため、最新がfailedなら最終失敗です。</p>
+<p>エンコードの状態は初回アップロードに伴う処理だけで判断し、後から開始したDRM化は含めません。自動再試行の待機中・実行中はprocessingとなり、再試行後も失敗した場合はfailedとなります。</p>
 <table>
 <thead>
 <tr>
@@ -2179,12 +2285,12 @@ POST /filmaapi/chunks/:upload_id
 </tr>
 <tr>
 <td>transfer</td>
-<td>転送タスク失敗</td>
+<td>転送に失敗</td>
 <td>false</td>
 </tr>
 <tr>
 <td>encode</td>
-<td>エンコードタスク失敗</td>
+<td>初回エンコードに失敗</td>
 <td>false</td>
 </tr>
 </tbody>
@@ -2477,6 +2583,7 @@ POST /filmaapi/chunks/:upload_id
 </code></pre>
 <h3 id="storage-api">Storage API</h3>
 <p><code>readonly</code> / <code>fullaccess</code> のAPIキーまたは動画指定なしJWTでファイルの管理と配信を行い、返される再生URLのJWTは対象動画の再生専用です。embeddedのキー・JWTでは利用できません。</p>
+<p>登録済み動画のDRM化の開始・状況照会だけは、<code>X-Api-Key</code>ヘッダー由来のfullaccessキーが必要です。</p>
 <h4 id="_6">共通パラメータ</h4>
 <p><strong>jwt_expires_at パラメータについて:</strong></p>
 <p><code>jwt_expires_at</code>パラメータは、API応答で返されるプレイヤーURLや埋め込みコードに使用されるJWTトークンの有効期限を指定するためのパラメータです。</p>
@@ -3579,6 +3686,142 @@ curl -H &quot;X-Api-Key: your_api_key&quot; \
 <li>状態の照会：<code>GET /filmaapi/uploads/:upload_id</code></li>
 </ul>
 <p><code>POST /filmaapi/storage</code>は提供していません（404を返します）。</p>
+<p><a id="storage-drm"></a></p>
+<h4 id="drm">登録済み動画のDRM化</h4>
+<p>登録済みのDRMなし動画を、全解像度のDRM付き動画へ作り直します。管理画面の「DRM化する」と同じ処理です。</p>
+<ul>
+<li><strong>元に戻せません。</strong> 完了すると、DRMなしの配信ファイルとダウンロード用mp4が削除されます。</li>
+<li>削除されるのはエンコード済みのファイルだけで、元の動画ファイルは暗号化されずに残り、権限があればDownload API（<code>GET /filmaapi/download/{親のmediafile_id}</code>）で取得できます。</li>
+<li>完了するまでは、今のDRMなしの動画を再生できます。</li>
+<li>親の<code>mediafile_id</code>は変わりません。ファイルメタデータ取得（<code>GET /filmaapi/storage/metadata/{id}</code>）で得た解像度別の<code>player_data[].mediafile_id</code>は変わるため、完了後に取り直してください。</li>
+<li>新しいアップロードより処理の優先度が低く、混雑時は開始まで待つ場合があります。</li>
+<li><a href="#uploads-api">Uploads API</a>の<code>status</code>はreadyのままで、応答の<code>drm</code>もアップロード時の指定値のままです。DRM化の状態は以下の状況照会で確認してください。</li>
+<li>同じファイルに再送・同時送信しても二重に開始しません。DRM化に失敗した場合は、再度POSTしてやり直せます。</li>
+</ul>
+<p><strong>認証・対象:</strong></p>
+<p>開始・状況照会とも、サーバー側から<code>X-Api-Key: &lt;fullaccessキー&gt;</code>を送信してください。APIユーザーJWT（filmajwt Cookieを含む）やURL由来のAPIキーによる認証は利用できません。fullaccessキーはブラウザに渡さないでください。既存のIP・ドメイン制限、キー・JWTの用途制限も適用されます。</p>
+<p>自組織の削除されていないファイルが対象です。非公開・公開期限切れのファイルも、<code>show_all</code>なしで利用できます。URLのIDはFilmaFile IDです。Mediafile IDとは区別してください。</p>
+<h5 id="drm_1">DRM化の開始</h5>
+<pre><code class="language-text">POST /filmaapi/storage/drm/{filma_file_id}
+</code></pre>
+<p>リクエスト本文は不要です。初回エンコードが正常完了し、ほかのエンコードが処理中でない動画を開始できます。新規受付は202、すでにprocessingまたはreadyなら200で現在の状態を返します。処理中・完了済みの判定を先に行い、新規開始が必要な場合に組織のDRM許可、動画の準備状況の順で確認します。</p>
+<pre><code class="language-bash">curl -X POST 'https://filma.biz/filmaapi/storage/drm/12345' \
+  -H 'X-Api-Key: your_fullaccess_api_key'
+</code></pre>
+<p>受付時の応答例（202）:</p>
+<pre><code class="language-json">{
+  &quot;filma_file_id&quot;: 12345,
+  &quot;mediafile_id&quot;: 67890,
+  &quot;status&quot;: &quot;processing&quot;,
+  &quot;error&quot;: null
+}
+</code></pre>
+<h5 id="drm_2">DRM化の状況照会</h5>
+<pre><code class="language-text">GET /filmaapi/storage/drm/{filma_file_id}
+</code></pre>
+<p>成功時は200です。状態がfailedでも、照会自体のHTTPステータスは200になります。</p>
+<p>変換中は、Storage APIの再生情報・メタデータの<code>drm</code>が、完了前にtrueになることがあります。完了の判定には、この状況照会の<code>status</code>がreadyになったことを確認してください。</p>
+<pre><code class="language-bash">curl 'https://filma.biz/filmaapi/storage/drm/12345' \
+  -H 'X-Api-Key: your_fullaccess_api_key'
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>応答フィールド</th>
+<th>型</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>filma_file_id</td>
+<td>integer</td>
+<td>対象のFilmaFile ID</td>
+</tr>
+<tr>
+<td>mediafile_id</td>
+<td>integer</td>
+<td>対象の親Mediafile ID</td>
+</tr>
+<tr>
+<td>status</td>
+<td>string</td>
+<td>下表のDRM状態</td>
+</tr>
+<tr>
+<td>error</td>
+<td>object / null</td>
+<td>failedのときだけ<code>{ "message": "DRM化に失敗しました。もう一度実行できます。" }</code>。それ以外はnull。内部ログは含みません</td>
+</tr>
+</tbody>
+</table>
+<p>状態は表の上から順に判定します。</p>
+<table>
+<thead>
+<tr>
+<th>status</th>
+<th>意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>processing</td>
+<td>DRM付き動画の作成が待機中・実行中・自動再試行中。アップロード時のDRM指定による処理も含みます。一部の解像度だけ完成していてもprocessingです</td>
+</tr>
+<tr>
+<td>ready</td>
+<td>DRM付きの動画が利用可能で、DRMの処理が残っておらず、直近のDRM付き動画の作成も失敗していません</td>
+</tr>
+<tr>
+<td>failed</td>
+<td>直近のDRM化が失敗しています。DRMなしの動画はそのまま再生でき、POSTで再実行できます</td>
+</tr>
+<tr>
+<td>none</td>
+<td>上記以外。DRM付きの動画はまだありません</td>
+</tr>
+</tbody>
+</table>
+<p><code>ready</code>はDRM化が済んでいることを示し、再生できることは示しません。組織でDRMが許可されていない場合は、<code>ready</code>でも再生は403（理由コード<code>drm_not_allowed</code>）になります。</p>
+<h5 id="drmapi">DRM化APIのエラー</h5>
+<p>拒否時は<code>{ "error": "コード", "message": "説明" }</code>を返します。</p>
+<table>
+<thead>
+<tr>
+<th>HTTP</th>
+<th>error</th>
+<th>原因・対処</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>400</td>
+<td>drm_not_allowed</td>
+<td>新規開始時に組織でDRM化が許可されていません</td>
+</tr>
+<tr>
+<td>403</td>
+<td>api_key_required</td>
+<td>X-Api-Keyヘッダー由来のAPIキー認証が必要です</td>
+</tr>
+<tr>
+<td>403</td>
+<td>fullaccess_required</td>
+<td>fullaccess権限のキーが必要です</td>
+</tr>
+<tr>
+<td>404</td>
+<td>not_found</td>
+<td>他組織・削除済み・存在しないファイル、IDなし、数字以外のID。公開状態はこの判定に影響しません</td>
+</tr>
+<tr>
+<td>409</td>
+<td>not_ready</td>
+<td>初回エンコードが未開始・未完了・失敗、または別のエンコードが未完了です</td>
+</tr>
+</tbody>
+</table>
+<p>共通認証で先に拒否される場合のコードは<a href="../06-error-responses/">エラーレスポンス</a>を参照してください。動画JWTでは403 <code>media_token_playback_only</code>になります。</p>
 <h4 id="_17">ファイル削除</h4>
 <pre><code>DELETE /filmaapi/storage/{id}
 </code></pre>
@@ -4158,18 +4401,11 @@ Filma APIキー認証またはJWT認証が必要です。</p>
 </thead>
 <tbody>
 <tr>
-<td>api_key</td>
+<td>X-Api-Key（ヘッダー）</td>
 <td>string</td>
-<td>*</td>
+<td>✓</td>
 <td>-</td>
-<td>APIキー（JWT認証時は不要）</td>
-</tr>
-<tr>
-<td>jwt</td>
-<td>string</td>
-<td>*</td>
-<td>-</td>
-<td>JWTトークン（APIキー認証時は不要）</td>
+<td>fullaccess キー</td>
 </tr>
 <tr>
 <td>page</td>
@@ -4201,7 +4437,7 @@ Filma APIキー認証またはJWT認証が必要です。</p>
 </tr>
 </tbody>
 </table>
-<p><strong>認証:</strong> APIキー認証または管理者JWT認証</p>
+<p><strong>認証:</strong> <code>X-Api-Key</code> ヘッダーの fullaccess キーのみ。JWT・URL のキー・readonly は不可。</p>
 <p><strong>レスポンス例:</strong></p>
 <pre><code class="language-json">{
   &quot;records&quot;: [
@@ -4310,18 +4546,11 @@ Filma APIキー認証またはJWT認証が必要です。</p>
 </thead>
 <tbody>
 <tr>
-<td>api_key</td>
+<td>X-Api-Key（ヘッダー）</td>
 <td>string</td>
-<td>*</td>
+<td>✓</td>
 <td>-</td>
-<td>APIキー（JWT認証時は不要）</td>
-</tr>
-<tr>
-<td>jwt</td>
-<td>string</td>
-<td>*</td>
-<td>-</td>
-<td>JWTトークン（APIキー認証時は不要）</td>
+<td>fullaccess キー</td>
 </tr>
 <tr>
 <td>id</td>
@@ -4332,7 +4561,7 @@ Filma APIキー認証またはJWT認証が必要です。</p>
 </tr>
 </tbody>
 </table>
-<p><strong>認証:</strong> APIキー認証または管理者JWT認証</p>
+<p><strong>認証:</strong> <code>X-Api-Key</code> ヘッダーの fullaccess キーのみ。JWT・URL のキー・readonly は不可。</p>
 <p><strong>レスポンス例:</strong></p>
 <pre><code class="language-json">{
   &quot;id&quot;: 123,
@@ -4429,18 +4658,11 @@ Filma APIキー認証またはJWT認証が必要です。</p>
 </thead>
 <tbody>
 <tr>
-<td>api_key</td>
+<td>X-Api-Key（ヘッダー）</td>
 <td>string</td>
-<td>*</td>
+<td>✓</td>
 <td>-</td>
-<td>APIキー（JWT認証時は不要）</td>
-</tr>
-<tr>
-<td>jwt</td>
-<td>string</td>
-<td>*</td>
-<td>-</td>
-<td>JWTトークン（APIキー認証時は不要）</td>
+<td>fullaccess キー</td>
 </tr>
 </tbody>
 </table>
@@ -4475,7 +4697,7 @@ Filma APIキー認証またはJWT認証が必要です。</p>
 </tr>
 </tbody>
 </table>
-<p><strong>認証:</strong> APIキー認証または管理者JWT認証</p>
+<p><strong>認証:</strong> <code>X-Api-Key</code> ヘッダーの fullaccess キーのみ。JWT・URL のキー・readonly は不可。</p>
 <p><strong>処理内容:</strong></p>
 <ul>
 <li>指定されたメールアドレス・氏名で会員を作成（既存メールはエラー）</li>
@@ -4557,18 +4779,11 @@ Filma APIキー認証またはJWT認証が必要です。</p>
 </thead>
 <tbody>
 <tr>
-<td>api_key</td>
+<td>X-Api-Key（ヘッダー）</td>
 <td>string</td>
-<td>*</td>
+<td>✓</td>
 <td>-</td>
-<td>APIキー（JWT認証時は不要）</td>
-</tr>
-<tr>
-<td>jwt</td>
-<td>string</td>
-<td>*</td>
-<td>-</td>
-<td>JWTトークン（APIキー認証時は不要）</td>
+<td>fullaccess キー</td>
 </tr>
 <tr>
 <td>id</td>
@@ -4579,7 +4794,7 @@ Filma APIキー認証またはJWT認証が必要です。</p>
 </tr>
 </tbody>
 </table>
-<p><strong>認証:</strong> APIキー認証または管理者JWT認証</p>
+<p><strong>認証:</strong> <code>X-Api-Key</code> ヘッダーの fullaccess キーのみ。JWT・URL のキー・readonly は不可。</p>
 <p><strong>レスポンス例:</strong></p>
 <pre><code class="language-json">{
   &quot;records&quot;: [
@@ -4663,18 +4878,11 @@ Filma APIキー認証またはJWT認証が必要です。</p>
 </thead>
 <tbody>
 <tr>
-<td>api_key</td>
+<td>X-Api-Key（ヘッダー）</td>
 <td>string</td>
-<td>*</td>
+<td>✓</td>
 <td>-</td>
-<td>APIキー（JWT認証時は不要）</td>
-</tr>
-<tr>
-<td>jwt</td>
-<td>string</td>
-<td>*</td>
-<td>-</td>
-<td>JWTトークン（APIキー認証時は不要）</td>
+<td>fullaccess キー</td>
 </tr>
 <tr>
 <td>id</td>
@@ -4740,7 +4948,7 @@ Filma APIキー認証またはJWT認証が必要です。</p>
 </tr>
 </tbody>
 </table>
-<p><strong>認証:</strong> APIキー認証または管理者JWT認証</p>
+<p><strong>認証:</strong> <code>X-Api-Key</code> ヘッダーの fullaccess キーのみ。JWT・URL のキー・readonly は不可。</p>
 <p><strong>レスポンス例:</strong></p>
 <pre><code class="language-json">{
   &quot;id&quot;: 790,
@@ -4935,18 +5143,11 @@ Filma APIキー認証またはJWT認証が必要です。</p>
 </thead>
 <tbody>
 <tr>
-<td>api_key</td>
+<td>X-Api-Key（ヘッダー）</td>
 <td>string</td>
-<td>*</td>
+<td>✓</td>
 <td>-</td>
-<td>APIキー（JWT認証時は不要）</td>
-</tr>
-<tr>
-<td>jwt</td>
-<td>string</td>
-<td>*</td>
-<td>-</td>
-<td>JWTトークン（APIキー認証時は不要）</td>
+<td>fullaccess キー</td>
 </tr>
 <tr>
 <td>id</td>
@@ -4957,7 +5158,7 @@ Filma APIキー認証またはJWT認証が必要です。</p>
 </tr>
 </tbody>
 </table>
-<p><strong>認証:</strong> APIキー認証または管理者JWT認証</p>
+<p><strong>認証:</strong> <code>X-Api-Key</code> ヘッダーの fullaccess キーのみ。JWT・URL のキー・readonly は不可。</p>
 <p><strong>レスポンス例:</strong></p>
 <pre><code class="language-json">{
   &quot;id&quot;: 790,
@@ -5038,18 +5239,11 @@ Filma APIキー認証またはJWT認証が必要です。</p>
 </thead>
 <tbody>
 <tr>
-<td>api_key</td>
+<td>X-Api-Key（ヘッダー）</td>
 <td>string</td>
-<td>*</td>
+<td>✓</td>
 <td>-</td>
-<td>APIキー（JWT認証時は不要）</td>
-</tr>
-<tr>
-<td>jwt</td>
-<td>string</td>
-<td>*</td>
-<td>-</td>
-<td>JWTトークン（APIキー認証時は不要）</td>
+<td>fullaccess キー</td>
 </tr>
 <tr>
 <td>id</td>
@@ -5103,7 +5297,7 @@ Filma APIキー認証またはJWT認証が必要です。</p>
 </tr>
 </tbody>
 </table>
-<p><strong>認証:</strong> APIキー認証または管理者JWT認証</p>
+<p><strong>認証:</strong> <code>X-Api-Key</code> ヘッダーの fullaccess キーのみ。JWT・URL のキー・readonly は不可。</p>
 <p><strong>レスポンス例:</strong></p>
 <pre><code class="language-json">{
   &quot;id&quot;: 790,
@@ -5136,18 +5330,11 @@ Filma APIキー認証またはJWT認証が必要です。</p>
 </thead>
 <tbody>
 <tr>
-<td>api_key</td>
+<td>X-Api-Key（ヘッダー）</td>
 <td>string</td>
-<td>*</td>
+<td>✓</td>
 <td>-</td>
-<td>APIキー（JWT認証時は不要）</td>
-</tr>
-<tr>
-<td>jwt</td>
-<td>string</td>
-<td>*</td>
-<td>-</td>
-<td>JWTトークン（APIキー認証時は不要）</td>
+<td>fullaccess キー</td>
 </tr>
 <tr>
 <td>id</td>
@@ -5158,7 +5345,7 @@ Filma APIキー認証またはJWT認証が必要です。</p>
 </tr>
 </tbody>
 </table>
-<p><strong>認証:</strong> APIキー認証または管理者JWT認証</p>
+<p><strong>認証:</strong> <code>X-Api-Key</code> ヘッダーの fullaccess キーのみ。JWT・URL のキー・readonly は不可。</p>
 <p><strong>レスポンス例:</strong></p>
 <pre><code class="language-json">{
   &quot;id&quot;: 790,
