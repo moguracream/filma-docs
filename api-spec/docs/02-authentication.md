@@ -9,6 +9,8 @@ Filma APIは2つの認証方法を併用できます：
 1. **APIキー認証** - `X-Api-Key`ヘッダー（クエリパラメータはキーの種類・互換設定による制限あり）
 2. **JWT認証** - JWTトークンベース認証（Bearer Token、Cookie、クエリパラメータ）
 
+会員・視聴権API（Customers API / Entitlements API）は `X-Api-Key` ヘッダーの `fullaccess` キーのみ利用できます。JWT（Cookieを含む）・URLのキー・`readonly` は使用できません。GET/HEADの `/filmaapi/entitlements/items`・`/filmaapi/entitlements/skus` 候補一覧は例外で、従来どおりAPIキー認証または管理者JWT認証を利用できます。
+
 ### 認証方法の優先順位
 
 複数の認証情報が提供された場合、以下の優先順位で認証を試行します：
@@ -125,7 +127,7 @@ curl -X POST "https://filma.biz/filmaapi/token?api_key=YOUR_EMBEDDED_KEY" \
 ### 権限レベル
 
 - **embedded**: 新規キーのデフォルト。ページ埋め込み専用で、APIキーで許可するのは `POST /filmaapi/token` による公開動画の短期再生JWT発行だけです。`mediafile_id` が必須で、`expires_in`、`jwt_expires_at`、`show_all` は指定できません。
-- **readonly**: 読み取り専用権限
+- **readonly**: 読み取り専用権限（会員・視聴権APIは上記の候補一覧のみ利用可能）
 - **fullaccess**: 読み取り・書き込み権限
 
 `embedded` のJWTは `api_type: embedded`、`auth_method: embed_key`、`scope: playback`、`organization_id`、`mediafile_id`、`exp` を持ちます。プレイヤー表示・DASH・HLS・DRMにのみ使用でき、storage・会員・視聴権・ダウンロード・JWT発行／更新APIには使用できません。配信処理でも元のJWTと期限を維持します。

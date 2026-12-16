@@ -70,6 +70,8 @@ FilmaのAPIを利用するには、管理画面でAPIユーザーを作成し、
 
 新規キーは `embedded` です。ファイル一覧などの一般APIをサーバーから利用する場合は、API種類を `readonly` または必要に応じて `fullaccess` に変更します。既存キーの種類はアプリケーションからは自動変更されませんが、後述のリリース時の移行SQLで変更される場合があります。
 
+会員・視聴権APIは、参照も含めて `X-Api-Key` ヘッダーの `fullaccess` キーが必要です（GET/HEADの `/filmaapi/entitlements/items`・`/filmaapi/entitlements/skus` 候補一覧を除く）。JWT・URLのキー・`readonly` は使用できません。
+
 ```bash
 # 例: ファイル一覧の取得
 curl -H "X-Api-Key: YOUR_SERVER_API_KEY" "https://filma.biz/filmaapi/storage"

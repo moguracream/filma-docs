@@ -116,6 +116,7 @@ curl -X POST 'https://filma.biz/filmaapi/uploads' \
 | 400 | file_too_large | total_sizeが55,000,000,000を超過 |
 | 400 | drm_not_allowed | 新規開始要求で組織がDRM指定を禁止 |
 | 403 | api_key_required | 認証がX-Api-Keyヘッダー由来のAPIキー認証ではない |
+| 403 | fullaccess_required | アップロードの開始・状態照会にはfullaccess権限のキーが必要 |
 | 404 | folder_not_found | 新規開始時に自組織の有効なフォルダが見つからない、または再要求の状態確認後もuploadingで登録先フォルダが有効でない |
 | 409 | idempotency_conflict | 同じ冪等キーでアップロード条件が異なる |
 | 410 | upload_expired | 冪等キーに対応するアップロードがexpiredになっている |
@@ -210,29 +211,31 @@ X-Api-KeyヘッダーによるAPIキー認証とfullaccess権限が必要です�
 | received_chunks / total_chunks | 受信済みの個数／総数。登録済みは総数と同じ |
 | filma_file_id | 登録されたFilmaFileのID。登録前はnull。削除後も突き合わせ用に返す |
 | mediafile_id | FilmaFileに対応する親MediafileのID。登録前またはFilmaFileが存在しない場合はnull。論理削除後も返す |
-| drm | 開始時のencode_drm |
+| drm | アップロード開始時のencode_drm |
 | published | FilmaFileが有効（enabledがenabled）な場合だけ公開期限を考慮した公開状態。それ以外はfalse |
 | error | failedのときだけ`{stage, retryable, drm, message}`。それ以外はnull |
 | expires_at / created_at / updated_at | 受信期限／作成日時／更新日時。すべてJSTのISO 8601 |
 
-`status`は照会するたびに次の順序で組み立てます。タスク処理の仕組みは変更しません。
+登録後にStorage APIや管理画面でDRM化しても、Uploadsの`status`はreadyのまま変わらず、応答の`drm`もアップロード開始時の指定値のままです。DRM化の進行状況は[登録済み動画のDRM化](#storage-drm)で確認してください。
 
-| 内部状態・条件 | APIのstatus | error |
+`status`は照会するたびに次の順序で判定します。
+
+| 状態・条件 | APIのstatus | error |
 |---|---|---|
-| uploadingで受信期限を超過 | expired | null |
-| uploadingまたはjoining | uploading | null |
-| 結合・登録に失敗したfailed | failed | 記録した工程とメッセージ |
-| registeredでFilmaFileが存在しない、またはenabledがenabledでない | deleted（終端） | null |
-| registeredで最新encodeタスクがfinished | ready | null |
-| registeredで最新rsyncタスクがfailed | failed | stage: transfer、retryable: false |
-| registeredで最新encodeタスクがfailed | failed | stage: encode、retryable: false |
-| registeredで上記以外 | processing | null |
+| 受信中に受信期限を超過 | expired | null |
+| 受信中または結合中 | uploading | null |
+| 結合・登録に失敗 | failed | 記録した工程とメッセージ |
+| 登録後にファイルが削除された | deleted（終端） | null |
+| 登録後の初回エンコードが正常完了 | ready | null |
+| 登録後の転送に失敗 | failed | stage: transfer、retryable: false |
+| 登録後の初回エンコードに失敗 | failed | stage: encode、retryable: false |
+| 登録後に上記以外 | processing | null |
 
 `deleted`は、登録後に管理画面や`DELETE /filmaapi/storage/{id}`などでファイルが削除されたことを表す終端状態です。タスクの完了・失敗より先に判定するため、登録後のprocessing・ready・タスク失敗によるfailedからdeletedへ遷移します。`published`はfalse、`error`はnullとなり、同じ冪等キーの再要求やチャンク送信で受信中には戻りません。内部状態はregisteredのままとし、照会時にFilmaFileの有効状態から判定します。
 
 期限内のuploadingで全チャンクが保存済みの場合も、この照会で結合を再開します。joiningのまま1時間以上経過した場合は結合中に停止したものとみなし、全チャンクがあれば結合を再試行します。どちらも結合直前に登録先フォルダが有効か確認し、無効なら結合せずfailed（stage: register、message: `アップロード先のフォルダが削除されています。`）にします。
 
-タスクの失敗は`FilmaFile#task_status`が返す最新タスクで判断します。自動再試行は別のタスク行になるため、最新がfailedなら最終失敗です。
+エンコードの状態は初回アップロードに伴う処理だけで判断し、後から開始したDRM化は含めません。自動再試行の待機中・実行中はprocessingとなり、再試行後も失敗した場合はfailedとなります。
 
 | error.stage | 原因 | retryable |
 |---|---|---|
@@ -241,8 +244,8 @@ X-Api-KeyヘッダーによるAPIキー認証とfullaccess権限が必要です�
 | resolution | 幅または高さが3840pxを超える | false |
 | size | サイズ上限超過 | false |
 | register | 登録失敗 | false |
-| transfer | 転送タスク失敗 | false |
-| encode | エンコードタスク失敗 | false |
+| transfer | 転送に失敗 | false |
+| encode | 初回エンコードに失敗 | false |
 
 `error.drm`は開始時の`encode_drm`です。`retryable`は失敗の分類であり、failedの同じ行を開始要求で受信中に戻す機能ではありません。
 
@@ -465,6 +468,8 @@ curl -X POST "https://filma.biz/filmaapi/token/refresh" \
 ### Storage API
 
 `readonly` / `fullaccess` のAPIキーまたは動画指定なしJWTでファイルの管理と配信を行い、返される再生URLのJWTは対象動画の再生専用です。embeddedのキー・JWTでは利用できません。
+
+登録済み動画のDRM化の開始・状況照会だけは、`X-Api-Key`ヘッダー由来のfullaccessキーが必要です。
 
 #### 共通パラメータ
 
@@ -1024,6 +1029,97 @@ GET /filmaapi/storage/folders/{id}
 
 `POST /filmaapi/storage`は提供していません（404を返します）。
 
+<a id="storage-drm"></a>
+
+#### 登録済み動画のDRM化
+
+登録済みのDRMなし動画を、全解像度のDRM付き動画へ作り直します。管理画面の「DRM化する」と同じ処理です。
+
+- **元に戻せません。** 完了すると、DRMなしの配信ファイルとダウンロード用mp4が削除されます。
+- 削除されるのはエンコード済みのファイルだけで、元の動画ファイルは暗号化されずに残り、権限があればDownload API（`GET /filmaapi/download/{親のmediafile_id}`）で取得できます。
+- 完了するまでは、今のDRMなしの動画を再生できます。
+- 親の`mediafile_id`は変わりません。ファイルメタデータ取得（`GET /filmaapi/storage/metadata/{id}`）で得た解像度別の`player_data[].mediafile_id`は変わるため、完了後に取り直してください。
+- 新しいアップロードより処理の優先度が低く、混雑時は開始まで待つ場合があります。
+- [Uploads API](#uploads-api)の`status`はreadyのままで、応答の`drm`もアップロード時の指定値のままです。DRM化の状態は以下の状況照会で確認してください。
+- 同じファイルに再送・同時送信しても二重に開始しません。DRM化に失敗した場合は、再度POSTしてやり直せます。
+
+**認証・対象:**
+
+開始・状況照会とも、サーバー側から`X-Api-Key: <fullaccessキー>`を送信してください。APIユーザーJWT（filmajwt Cookieを含む）やURL由来のAPIキーによる認証は利用できません。fullaccessキーはブラウザに渡さないでください。既存のIP・ドメイン制限、キー・JWTの用途制限も適用されます。
+
+自組織の削除されていないファイルが対象です。非公開・公開期限切れのファイルも、`show_all`なしで利用できます。URLのIDはFilmaFile IDです。Mediafile IDとは区別してください。
+
+##### DRM化の開始
+
+```text
+POST /filmaapi/storage/drm/{filma_file_id}
+```
+
+リクエスト本文は不要です。初回エンコードが正常完了し、ほかのエンコードが処理中でない動画を開始できます。新規受付は202、すでにprocessingまたはreadyなら200で現在の状態を返します。処理中・完了済みの判定を先に行い、新規開始が必要な場合に組織のDRM許可、動画の準備状況の順で確認します。
+
+```bash
+curl -X POST 'https://filma.biz/filmaapi/storage/drm/12345' \
+  -H 'X-Api-Key: your_fullaccess_api_key'
+```
+
+受付時の応答例（202）:
+
+```json
+{
+  "filma_file_id": 12345,
+  "mediafile_id": 67890,
+  "status": "processing",
+  "error": null
+}
+```
+
+##### DRM化の状況照会
+
+```text
+GET /filmaapi/storage/drm/{filma_file_id}
+```
+
+成功時は200です。状態がfailedでも、照会自体のHTTPステータスは200になります。
+
+変換中は、Storage APIの再生情報・メタデータの`drm`が、完了前にtrueになることがあります。完了の判定には、この状況照会の`status`がreadyになったことを確認してください。
+
+```bash
+curl 'https://filma.biz/filmaapi/storage/drm/12345' \
+  -H 'X-Api-Key: your_fullaccess_api_key'
+```
+
+| 応答フィールド | 型 | 内容 |
+|---|---|---|
+| filma_file_id | integer | 対象のFilmaFile ID |
+| mediafile_id | integer | 対象の親Mediafile ID |
+| status | string | 下表のDRM状態 |
+| error | object / null | failedのときだけ`{ "message": "DRM化に失敗しました。もう一度実行できます。" }`。それ以外はnull。内部ログは含みません |
+
+状態は表の上から順に判定します。
+
+| status | 意味 |
+|---|---|
+| processing | DRM付き動画の作成が待機中・実行中・自動再試行中。アップロード時のDRM指定による処理も含みます。一部の解像度だけ完成していてもprocessingです |
+| ready | DRM付きの動画が利用可能で、DRMの処理が残っておらず、直近のDRM付き動画の作成も失敗していません |
+| failed | 直近のDRM化が失敗しています。DRMなしの動画はそのまま再生でき、POSTで再実行できます |
+| none | 上記以外。DRM付きの動画はまだありません |
+
+`ready`はDRM化が済んでいることを示し、再生できることは示しません。組織でDRMが許可されていない場合は、`ready`でも再生は403（理由コード`drm_not_allowed`）になります。
+
+##### DRM化APIのエラー
+
+拒否時は`{ "error": "コード", "message": "説明" }`を返します。
+
+| HTTP | error | 原因・対処 |
+|---|---|---|
+| 400 | drm_not_allowed | 新規開始時に組織でDRM化が許可されていません |
+| 403 | api_key_required | X-Api-Keyヘッダー由来のAPIキー認証が必要です |
+| 403 | fullaccess_required | fullaccess権限のキーが必要です |
+| 404 | not_found | 他組織・削除済み・存在しないファイル、IDなし、数字以外のID。公開状態はこの判定に影響しません |
+| 409 | not_ready | 初回エンコードが未開始・未完了・失敗、または別のエンコードが未完了です |
+
+共通認証で先に拒否される場合のコードは[エラーレスポンス](06-error-responses.md)を参照してください。動画JWTでは403 `media_token_playback_only`になります。
+
 #### ファイル削除
 
 ```
@@ -1339,14 +1435,13 @@ GET /filmaapi/customers
 
 | パラメータ名 | 型 | 必須 | デフォルト | 説明 |
 | --- | --- | --- | --- | --- |
-| api_key | string | * | - | APIキー（JWT認証時は不要） |
-| jwt | string | * | - | JWTトークン（APIキー認証時は不要） |
+| X-Api-Key（ヘッダー） | string | ✓ | - | fullaccess キー |
 | page | integer | - | 1 | ページ番号 |
 | per_page | integer | - | 20 | 1ページあたりの件数（最大100） |
 | query | string | - | - | 氏名・メールアドレスでの部分一致検索 |
 | status | string | - | - | `enabled` / `disabled` などの状態 |
 
-**認証:** APIキー認証または管理者JWT認証
+**認証:** `X-Api-Key` ヘッダーの fullaccess キーのみ。JWT・URL のキー・readonly は不可。
 
 **レスポンス例:**
 
@@ -1398,11 +1493,10 @@ GET /filmaapi/customers/{id}
 
 | パラメータ名 | 型 | 必須 | デフォルト | 説明 |
 | --- | --- | --- | --- | --- |
-| api_key | string | * | - | APIキー（JWT認証時は不要） |
-| jwt | string | * | - | JWTトークン（APIキー認証時は不要） |
+| X-Api-Key（ヘッダー） | string | ✓ | - | fullaccess キー |
 | id | integer | ✓ | - | 対象会員ID |
 
-**認証:** APIキー認証または管理者JWT認証
+**認証:** `X-Api-Key` ヘッダーの fullaccess キーのみ。JWT・URL のキー・readonly は不可。
 
 **レスポンス例:**
 
@@ -1450,8 +1544,7 @@ POST /filmaapi/customers
 
 | パラメータ名 | 型 | 必須 | デフォルト | 説明 |
 | --- | --- | --- | --- | --- |
-| api_key | string | * | - | APIキー（JWT認証時は不要） |
-| jwt | string | * | - | JWTトークン（APIキー認証時は不要） |
+| X-Api-Key（ヘッダー） | string | ✓ | - | fullaccess キー |
 
 **パラメータ（JSON Body）:**
 
@@ -1461,7 +1554,7 @@ POST /filmaapi/customers
 | name | string | ✓ | 会員名 |
 | notes | string | - | 管理用メモ |
 
-**認証:** APIキー認証または管理者JWT認証
+**認証:** `X-Api-Key` ヘッダーの fullaccess キーのみ。JWT・URL のキー・readonly は不可。
 
 **処理内容:**
 
@@ -1512,11 +1605,10 @@ GET /filmaapi/customers/entitlements/{id}
 
 | パラメータ名 | 型 | 必須 | デフォルト | 説明 |
 | --- | --- | --- | --- | --- |
-| api_key | string | * | - | APIキー（JWT認証時は不要） |
-| jwt | string | * | - | JWTトークン（APIキー認証時は不要） |
+| X-Api-Key（ヘッダー） | string | ✓ | - | fullaccess キー |
 | id | integer | ✓ | - | 対象会員ID |
 
-**認証:** APIキー認証または管理者JWT認証
+**認証:** `X-Api-Key` ヘッダーの fullaccess キーのみ。JWT・URL のキー・readonly は不可。
 
 **レスポンス例:**
 
@@ -1559,8 +1651,7 @@ POST /filmaapi/customers/entitlements/{id}
 
 | パラメータ名 | 型 | 必須 | デフォルト | 説明 |
 | --- | --- | --- | --- | --- |
-| api_key | string | * | - | APIキー（JWT認証時は不要） |
-| jwt | string | * | - | JWTトークン（APIキー認証時は不要） |
+| X-Api-Key（ヘッダー） | string | ✓ | - | fullaccess キー |
 | id | integer | ✓ | - | 対象会員ID |
 
 **パラメータ（JSON Body）:**
@@ -1575,7 +1666,7 @@ POST /filmaapi/customers/entitlements/{id}
 | source | string | - | 付与理由（デフォルト: `manual`） |
 | notes | string | - | メモ |
 
-**認証:** APIキー認証または管理者JWT認証
+**認証:** `X-Api-Key` ヘッダーの fullaccess キーのみ。JWT・URL のキー・readonly は不可。
 
 **レスポンス例:**
 
@@ -1688,11 +1779,10 @@ GET /filmaapi/entitlements/{id}
 
 | パラメータ名 | 型 | 必須 | デフォルト | 説明 |
 | --- | --- | --- | --- | --- |
-| api_key | string | * | - | APIキー（JWT認証時は不要） |
-| jwt | string | * | - | JWTトークン（APIキー認証時は不要） |
+| X-Api-Key（ヘッダー） | string | ✓ | - | fullaccess キー |
 | id | integer | ✓ | - | 対象視聴権ID |
 
-**認証:** APIキー認証または管理者JWT認証
+**認証:** `X-Api-Key` ヘッダーの fullaccess キーのみ。JWT・URL のキー・readonly は不可。
 
 **レスポンス例:**
 
@@ -1733,8 +1823,7 @@ PUT /filmaapi/entitlements/{id}
 
 | パラメータ名 | 型 | 必須 | デフォルト | 説明 |
 | --- | --- | --- | --- | --- |
-| api_key | string | * | - | APIキー（JWT認証時は不要） |
-| jwt | string | * | - | JWTトークン（APIキー認証時は不要） |
+| X-Api-Key（ヘッダー） | string | ✓ | - | fullaccess キー |
 | id | integer | ✓ | - | 視聴権ID |
 
 **パラメータ（JSON Body）:**
@@ -1747,7 +1836,7 @@ PUT /filmaapi/entitlements/{id}
 | source | string | - | 付与理由 |
 | notes | string | - | メモ |
 
-**認証:** APIキー認証または管理者JWT認証
+**認証:** `X-Api-Key` ヘッダーの fullaccess キーのみ。JWT・URL のキー・readonly は不可。
 
 **レスポンス例:**
 
@@ -1779,11 +1868,10 @@ DELETE /filmaapi/entitlements/{id}
 
 | パラメータ名 | 型 | 必須 | デフォルト | 説明 |
 | --- | --- | --- | --- | --- |
-| api_key | string | * | - | APIキー（JWT認証時は不要） |
-| jwt | string | * | - | JWTトークン（APIキー認証時は不要） |
+| X-Api-Key（ヘッダー） | string | ✓ | - | fullaccess キー |
 | id | integer | ✓ | - | 視聴権ID |
 
-**認証:** APIキー認証または管理者JWT認証
+**認証:** `X-Api-Key` ヘッダーの fullaccess キーのみ。JWT・URL のキー・readonly は不可。
 
 **レスポンス例:**
 

@@ -16,6 +16,8 @@ title: APIを使った埋め込み
 
 `embedded` のキーでは、公開中の動画を指定した短期再生JWTの発行だけができます。ファイル一覧や会員情報などの一般APIは利用できません。
 
+会員・視聴権APIは、参照も含めて `X-Api-Key` ヘッダーの `fullaccess` キーが必要です（GET/HEADの `/filmaapi/entitlements/items`・`/filmaapi/entitlements/skus` 候補一覧を除く）。JWT・URLのキー・`readonly` は使用できません。
+
 ## ページ埋め込み用キーで再生する
 
 1. `/filmaadmin/user/new` でAPIユーザーを作成するか、埋め込み専用の既存APIユーザーを選びます。
