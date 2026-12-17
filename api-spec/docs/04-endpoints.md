@@ -43,6 +43,17 @@ embeddedはStorage・Customers・Entitlements・ダウンロードAPIを利用�
 - 基本チャンクサイズは2MB（`2097152`バイト）固定、番号は1から、推奨同時送信数は`max_parallel: 5`です。
 - **総数は切り上げではなく`max(floor(total_size / chunk_size), 1)`**です。最終チャンクのサイズは`total_size - chunk_size * (total_chunks - 1)`です。2MB未満のファイルは1チャンクとなり、2MB以上のファイルでは最終チャンクが2MB以上4MB未満になる場合があります。例えば5MB（`5242880`バイト）は2MBと3MBの2チャンクです。
 
+#### アップロードから再生までの流れ
+
+![利用者のブラウザ、外部サービスのサーバー、Filmaの間のやりとり](img/uploads_flow.svg)
+
+1. サーバーがfullaccessキーでアップロードを開始し、返ってきた`upload_token`・`chunk_url`・`chunk_size`など、送信に必要な値をブラウザに渡します。fullaccessキーは渡しません。
+2. ブラウザは全チャンクをFilmaへ直接送ります。動画のデータは外部サービスのサーバーを経由しません。
+3. サーバーは`status`が`ready`になるまで状態を照会し、`mediafile_id`を受け取ります。
+4. 公開した動画は、サーバーがembeddedキーで[再生用のJWTを発行](#jwt)して再生します。自動で公開するには、開始時に`publish_on_ready: true`を指定します。
+
+ページの再読み込み、通信の切断、`upload_token`の期限切れのときは、サーバーが同じ`idempotency_key`・同じ条件で開始をもう一度呼びます。受信中であれば同じ`upload_id`で新しい`upload_token`が返るので、ブラウザは未受信のチャンクだけを送ります。
+
 #### アップロード開始
 
 ```

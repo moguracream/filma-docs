@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 430" width="900" height="430" role="img" aria-labelledby="title" color="#1a1a1a" fill="#1a1a1a" font-family="system-ui,-apple-system,'Hiragino Sans','Noto Sans JP',sans-serif" font-size="13">
+  <title id="title">Uploads APIのアップロードから再生までの流れ</title>
+  <rect width="900" height="430" fill="#ffffff"/>
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+  <g font-weight="700" text-anchor="middle">
+    <rect x="40" y="10" width="200" height="34" rx="6" fill="none" stroke="#1f6feb"/><text x="140" y="32">利用者のブラウザ</text>
+    <rect x="350" y="10" width="200" height="34" rx="6" fill="none" stroke="#1f6feb"/><text x="450" y="32">外部サービスのサーバー</text>
+    <rect x="660" y="10" width="200" height="34" rx="6" fill="none" stroke="#1f6feb"/><text x="760" y="32">Filma</text>
+  </g>
+  <g stroke="currentColor" stroke-dasharray="4 4" opacity=".35"><line x1="140" y1="44" x2="140" y2="420"/><line x1="450" y1="44" x2="450" y2="420"/><line x1="760" y1="44" x2="760" y2="420"/></g>
+  <g stroke="currentColor" fill="none" marker-end="url(#ah)">
+    <line x1="140" y1="75" x2="445" y2="75"/>
+    <line x1="450" y1="115" x2="755" y2="115"/>
+    <line x1="760" y1="145" x2="455" y2="145"/>
+    <line x1="450" y1="180" x2="145" y2="180"/>
+    <line x1="140" y1="220" x2="755" y2="220"/>
+    <line x1="450" y1="295" x2="755" y2="295"/>
+    <line x1="760" y1="325" x2="455" y2="325"/>
+    <line x1="450" y1="370" x2="755" y2="370"/>
+    <line x1="450" y1="400" x2="145" y2="400"/>
+  </g>
+  <text x="150" y="68">動画を選ぶ（ファイル名・サイズ）</text>
+  <text x="460" y="108">① POST /filmaapi/uploads（fullaccess キー）</text>
+  <text x="470" y="140">upload_id・upload_token・chunk_url</text>
+  <text x="155" y="173">upload_token と chunk_url を渡す</text>
+  <text x="150" y="213">② POST /filmaapi/chunks/upl_…（X-Upload-Token）× 全チャンク</text>
+  <text x="500" y="245" font-size="12" opacity=".75">全部そろったら Filma が自動で結合・登録</text>
+  <text x="500" y="262" font-size="12" opacity=".75">→ 再生用の動画に変換（エンコード）</text>
+  <text x="460" y="288">③ GET /filmaapi/uploads/upl_…（くり返し照会）</text>
+  <text x="470" y="318">status・mediafile_id（ready まで待つ）</text>
+  <text x="460" y="363">④ POST /filmaapi/token（embedded キー）</text>
+  <text x="155" y="393">公開した動画の再生（JWT 付きプレイヤー）</text>
+</svg>
